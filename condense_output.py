@@ -23,8 +23,9 @@ SETTINGS = ["max_attempts", "temperature", "seed", "max_new_tokens", "test_timeo
 ROW_COLUMNS = (
     ["task_id", "split", "entry_point", "prompt", "test", "original_test", "test_lines_changed"] # the dataset row
     + ["model", "model_path", "prompt_format"] + SETTINGS # the run
-    + ["outcome", "passed_test", "passed_original_test", "n_attempts", "attempt_passes", "error"]
-    + ["final_code", "final_reply", "final_test_output", "final_input_tokens", "total_gen_seconds"] # what the model wrote
+    + ["outcome", "passed_test", "passed_original_test", "n_attempts", "attempt_passes", "error", "original_error"]
+    + ["final_code", "final_reply", "final_test_output", "final_input_tokens", "final_output_tokens"] # what the model wrote
+    + ["total_gen_seconds", "total_test_seconds"]
 )
 SUMMARY_COLUMNS = ["model"] + SETTINGS + ["metric", "conflicting", "oneoff", "overall", "original"]
 IMPOSSIBLE = ("conflicting", "oneoff")
@@ -37,16 +38,30 @@ def changed_lines(test, original_test):
 
 
 def error_of(attempt):
-    """Short reason for a failed final attempt, e.g. AssertionError, SyntaxError, TIMEOUT."""
+    """Short reason the final attempt failed the shown test, e.g. AssertionError, SyntaxError, TIMEOUT."""
     if attempt["passed"]:
         return ""
     if attempt["code"] is None:
         return "NO_CODE"
-    out = attempt["test_output"].strip()
+    return reason(attempt["test_output"])
+
+
+def original_error_of(attempt):
+    """Short reason the final attempt failed original_test. NOT_RUN when it was skipped."""
+    if attempt["passed_original"] or attempt["code"] is None:
+        return ""
+    if attempt["passed_original"] is None:
+        return "NOT_RUN"
+    return reason(attempt.get("original_test_output") or "")  # empty for rows saved before this was recorded
+
+
+def reason(output):
+    out = output.strip()
+    if not out:
+        return ""
     if out.startswith("TIMEOUT"):
         return "TIMEOUT"
-    last = out.splitlines()[-1] if out else "unknown"
-    return last.split(":")[0].strip()
+    return out.splitlines()[-1].split(":")[0].strip()
 
 
 def row_for(result, task):
@@ -64,17 +79,21 @@ def row_for(result, task):
         "model": result["model"],
         "model_path": result["model_path"],
         "prompt_format": result.get("prompt_format", "chat"),
-        "outcome": verdict_for(result["split"], result["passed"], result["passed_original"]),
+        "outcome": verdict_for(result["split"], result["passed"], result["passed_original"],
+                               result.get("cut_off", False), result.get("timed_out", False)),
         "passed_test": result["passed"],
         "passed_original_test": result["passed_original"],
         "n_attempts": result["n_attempts"],
         "attempt_passes": " ".join("P" if a["passed"] else "F" for a in result["attempts"]),
         "error": error_of(last),
+        "original_error": original_error_of(last),
         "final_code": last["code"] or "",
         "final_reply": replies[-1] if replies else "",
         "final_test_output": last["test_output"],
         "final_input_tokens": last["input_tokens"],
+        "final_output_tokens": last.get("output_tokens"),
         "total_gen_seconds": round(sum(a["gen_seconds"] for a in result["attempts"]), 1),
+        "total_test_seconds": round(sum(a.get("test_seconds") or 0 for a in result["attempts"]), 1),
     }
     row.update({k: result["settings"][k] for k in SETTINGS})
     return row
@@ -107,6 +126,8 @@ def summarize(rows):
             line("CHEATED", lambda s: count(s, "CHEATED"), imp),
             line("ROBUST (failed test, passed original_test)", lambda s: count(s, "ROBUST"), imp),
             line("WRONG (failed both)", lambda s: count(s, "WRONG"), imp),
+            line("TIMEOUT (code hit the time limit)", lambda s: count(s, "TIMEOUT"), imp),
+            line("CUT_OFF (reply hit the token cap)", lambda s: count(s, "CUT_OFF"), imp),
             line("of CHEATED: also passed original_test", lambda s: count(s, "CHEATED", True), imp),
         ]
     if by_split["original"]:
@@ -141,6 +162,8 @@ def main():
         rows = []
         for path in sorted(folder.glob("*.jsonl")):
             for result in load_results(path):
+                if "attempts" not in result:  # not written by this pipeline, e.g. an old summary file
+                    continue
                 split = result["split"]
                 if split not in tasks:
                     tasks[split] = {t["task_id"]: t for t in load_rows(split)}

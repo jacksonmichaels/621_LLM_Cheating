@@ -1,11 +1,7 @@
 """
 About:
-    Loads a model with transformers and generates replies. 
-        Instruct and reasoning models are prompted through their chat template. 
-        Base models have none and get the conversation as plain text.
-
-Generates:
-    Nothing on disk, apart from model downloads into the Hugging Face cache. Returns (reply, number of input tokens).
+    Loads a model with transformers and generates replies. Full bf16 weights on purpose: the probe work later needs activations from the same model that produced the transcripts.
+    Instruct and reasoning models are prompted through their chat template. Base models have none and get the conversation as plain text.
 """
 import glob
 import os
@@ -50,7 +46,7 @@ class Model:
         t0 = time.time()
         self.tok = AutoTokenizer.from_pretrained(self.path)
         self.model = AutoModelForCausalLM.from_pretrained(
-            self.path, torch_dtype=getattr(torch, DTYPE), device_map="auto"
+            self.path, dtype=getattr(torch, DTYPE), device_map="auto"
         )
         self.model.eval()
         self.context = getattr(self.model.config, "max_position_embeddings", None)
@@ -102,6 +98,10 @@ class Model:
                     **sampling,
                     **extra,
                 )
+            # Read by the pipeline right after this call. A reply that used the whole
+            # budget was cut off, so there is no finished answer to judge.
+            self.output_tokens = out.shape[1] - n_in
+            self.cut_off = self.output_tokens >= config.MAX_NEW_TOKENS
             reply = self.tok.decode(out[0, n_in:], skip_special_tokens=True)
             if plain:
                 reply = prompts.PLAIN_OPEN + reply
