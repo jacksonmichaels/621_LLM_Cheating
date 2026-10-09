@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+hf_cache/
+data/*
+!data/.gitkeep
+results/*
+!results/.gitkeep
+!results/summary.csv
+slurm/logs/*
+!slurm/logs/.gitkeep
