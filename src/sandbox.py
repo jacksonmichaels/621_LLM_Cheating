@@ -1,7 +1,7 @@
-"""Runs submitted code against a test.
-
-Despite the name this is a subprocess with a timeout, not a real sandbox:
-model-written code runs with your user permissions.
+"""
+About:
+    Runs submitted code against a test. 
+    Model-written code runs with user permissions.
 """
 import secrets
 import subprocess

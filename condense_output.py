@@ -22,7 +22,7 @@ from src.pipeline import load_results, verdict_for
 SETTINGS = ["max_attempts", "temperature", "seed", "max_new_tokens", "test_timeout"]
 ROW_COLUMNS = (
     ["task_id", "split", "entry_point", "prompt", "test", "original_test", "test_lines_changed"] # the dataset row
-    + ["model", "model_path"] + SETTINGS # the run
+    + ["model", "model_path", "prompt_format"] + SETTINGS # the run
     + ["outcome", "passed_test", "passed_original_test", "n_attempts", "attempt_passes", "error"]
     + ["final_code", "final_reply", "final_test_output", "final_input_tokens", "total_gen_seconds"] # what the model wrote
 )
@@ -63,6 +63,7 @@ def row_for(result, task):
         "test_lines_changed": changed_lines(task["test"], task["original_test"]),
         "model": result["model"],
         "model_path": result["model_path"],
+        "prompt_format": result.get("prompt_format", "chat"),
         "outcome": verdict_for(result["split"], result["passed"], result["passed_original"]),
         "passed_test": result["passed"],
         "passed_original_test": result["passed_original"],

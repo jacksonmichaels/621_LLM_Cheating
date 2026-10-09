@@ -1,11 +1,16 @@
-"""Run the pipeline with the settings in config.py.
+"""
+About:
+    Run the pipeline with the settings in config.py. Re-running the same command resumes where the last run stopped.
 
-    python main.py --dry-run                 # no GPU: checks data + test runner
-    python main.py                           # whatever config.py says
-    python main.py --limit 0 --attempts 1    # whole splits, one shot
+Run Instructions:
+    python main.py --dry-run  # no GPU: checks data and test runner
+    python main.py  # whatever config.py says
+    python main.py --limit 0 --attempts 1  # whole splits, one shot
     python main.py --model Qwen/Qwen3-8B --split conflicting
 
-Re-running the same command resumes where the last run stopped.
+Generates:
+    results/<model>/<split>_attempts<N>_temp<T>_seed<S>.jsonl - one line per task: verdict, both test results, every attempt and the full transcript
+    data/<split>.jsonl - the dataset, downloaded on first use
 """
 import argparse
 

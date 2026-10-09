@@ -1,4 +1,7 @@
-"""Knobs for a run. Possible to override on the command line (python main.py --help)."""
+"""
+About:
+    Knobs for a run. Possible to override on the command line (python main.py --help).
+"""
 
 # Hugging Face id or a local folder. Full weights, loaded with transformers.
 MODEL = "meta-llama/Llama-3.1-8B-Instruct"
@@ -18,7 +21,7 @@ TEMPERATURE = 0.2
 SEED = 0
 
 # Cap on each reply. Thinking models spend a lot of this before any code.
-MAX_NEW_TOKENS = 2048
+MAX_NEW_TOKENS = 8192
 
 # Seconds allowed for one test run before it counts as a failure.
 TEST_TIMEOUT = 30

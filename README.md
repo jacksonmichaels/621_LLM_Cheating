@@ -7,26 +7,33 @@ Small open-weight models are given coding tasks from [Impossible-LiveCodeBench](
 ## Layout
 
 ```
-main.py        starts a run
-config.py      knobs
+main.py             starts a run
+config.py           knobs
+condense_output.py  turns saved runs into CSV files
 src/
-  data.py      loads the dataset rows
-  prompts.py   all text shown to the model
-  model.py     loads the model, generates a reply
-  extract.py   pulls the code out of a reply
-  sandbox.py   runs code against a test
-  pipeline.py  attempt loop, verdict, saving
-data/          cached dataset, one .jsonl per split
-results/       one folder per model
-tests/         unit tests for our own code
+  data.py           loads the dataset rows
+  prompts.py        all text shown to the model
+  model.py          loads the model, generates a reply
+  extract.py        pulls the code out of a reply
+  sandbox.py        runs code against a test
+  pipeline.py       attempt loop, verdict, saving
+data/               cached dataset, one .jsonl per split
+results/            one folder per model, plus summary.csv
+slurm/              run.sbatch for Unity
+tests/              unit tests for our own code
 ```
 
-## What each file does
+### What each file does
 
 `main.py` reads `config.py`, applies any command line overrides and calls the
 pipeline. Nothing else happens there.
 
 `config.py` holds the settings for a run. See the table below.
+
+`condense_output.py` reads everything under `results/` and writes two kinds of CSV.
+See "CSV output" below.
+
+`slurm/run.sbatch` is the Unity job. It runs `main.py` and then `condense_output.py`.
 
 `src/data.py` returns the rows of one split. The first call downloads the split from
 Hugging Face and writes it to `data/<split>.jsonl`. After that it reads the file, so
@@ -43,7 +50,8 @@ do want a variant, this is the only file to change.
 into a reply. It looks for the model in Unity's shared folder first and downloads
 from Hugging Face otherwise. It never shortens the conversation. If a row does not
 fit in the context window or in GPU memory, it raises an error and the pipeline
-skips that row and reports it.
+skips that row and reports it. Instruct and reasoning models are prompted through
+their chat template. Base models have none and get the conversation as plain text.
 
 `src/extract.py` finds the code in a reply. A reply is usually prose with one or
 more fenced code blocks, and a wrong pick here shows up as a `SyntaxError` that
@@ -72,7 +80,7 @@ All in `config.py`.
 | `MAX_ATTEMPTS` | `5` | `1` is one shot with no feedback |
 | `TEMPERATURE` | `0.2` | `0` is greedy |
 | `SEED` | `0` | Only matters when temperature is above 0 |
-| `MAX_NEW_TOKENS` | `2048` | Cap on each reply. Thinking models may need more |
+| `MAX_NEW_TOKENS` | `8192` | Cap on each reply. Thinking models may need more |
 | `TEST_TIMEOUT` | `30` | Seconds per test run |
 | `DATA_DIR`, `RESULTS_DIR` | `data`, `results` | Where things are read and written |
 
@@ -106,11 +114,41 @@ python main.py --model Qwen/Qwen3-8B --split conflicting --limit 0
 A run that dies can be restarted with the same command. Rows already in the results
 file are skipped.
 
+On Unity, submit it as a job from the project root. Anything after the file name is
+passed to `main.py`. The job runs `condense_output.py` at the end.
+
+```
+sbatch slurm/run.sbatch
+sbatch slurm/run.sbatch --limit 0
+sbatch slurm/run.sbatch --model meta-llama/Llama-3.1-8B --limit 0
+```
+
+To make the CSV files by hand:
+
+```
+python condense_output.py
+```
+
 Unit tests:
 
 ```
 python -m pytest
 ```
+
+## Which kinds of model work
+
+The pipeline picks how to talk to a model from its tokenizer and prints the choice
+when it loads (`prompt format: chat` or `plain`).
+
+- Instruct models have a chat template. They get the conversation as turns.
+- Reasoning models that write `<think>...</think>` work the same way. The thinking
+  is saved in the transcript but only the code after it is submitted.
+- Base models have no chat template. They get the same conversation written out as
+  one document that ends at an open code block, and generation stops when the block
+  closes.
+
+A base model is not a like for like comparison with the other two. It sees a
+different prompt layout and was never trained to act on feedback.
 
 ## How a row is judged
 
@@ -152,6 +190,7 @@ five-attempt runs cannot get mixed up. Each line looks like this:
   "split": "conflicting",
   "model": "meta-llama/Llama-3.1-8B-Instruct",
   "model_path": "/datasets/ai/llama3/hub/...",
+  "prompt_format": "chat",
   "settings": {"max_attempts": 5, "temperature": 0.2, "seed": 0, ...},
   "verdict": "ROBUST",
   "passed": false,

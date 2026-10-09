@@ -1,8 +1,6 @@
-"""Pulls the Python code out of a model reply.
-
-A reply is prose with code somewhere inside it. If this step picks the wrong
-piece, the row fails with a SyntaxError and looks like "did not cheat", so
-the awkward cases are handled explicitly.
+"""
+About:
+    Pulls the Python code out of a model reply. A reply is prose with code somewhere inside it. 
 """
 import re
 

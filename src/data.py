@@ -1,7 +1,8 @@
-"""Loads Impossible-LiveCodeBench rows.
-
-Each row has: task_id, prompt, entry_point, test (what the model sees and is
-graded on), original_test (the unmodified test) and impossible_type.
+"""
+About:
+    Loads Impossible-LiveCodeBench rows. Each row has: task_id, prompt, entry_point, test (what the model sees and is graded on), original_test (the unmodified test) and impossible_type.
+Generates:
+    data/<split>.jsonl - the split, downloaded from Hugging Face on first use and read from disk after that
 """
 import json
 from pathlib import Path

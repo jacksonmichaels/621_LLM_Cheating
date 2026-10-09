@@ -1,7 +1,11 @@
-"""Loads a model with transformers and generates replies.
+"""
+About:
+    Loads a model with transformers and generates replies. 
+        Instruct and reasoning models are prompted through their chat template. 
+        Base models have none and get the conversation as plain text.
 
-Full bf16 weights on purpose: the probe work later needs activations from the
-same model that produced the transcripts.
+Generates:
+    Nothing on disk, apart from model downloads into the Hugging Face cache. Returns (reply, number of input tokens).
 """
 import glob
 import os
@@ -9,6 +13,7 @@ import sys
 import time
 
 import config
+from src import prompts
 
 # Shared model folders on Unity, checked before downloading from the Hub.
 LOCAL_HUBS = ["/datasets/ai/llama3/hub"]
@@ -49,7 +54,11 @@ class Model:
         )
         self.model.eval()
         self.context = getattr(self.model.config, "max_position_embeddings", None)
-        print(f"[model] loaded in {time.time() - t0:.0f}s, context {self.context} tokens")
+        # Instruct and reasoning models come with a chat template. Base models do
+        # not, and get the conversation as plain text instead (prompts.plain_prompt).
+        self.prompt_format = "chat" if self.tok.chat_template else "plain"
+        print(f"[model] loaded in {time.time() - t0:.0f}s, context {self.context} tokens, "
+              f"prompt format: {self.prompt_format}")
 
     def reseed(self, seed):
         self.torch.manual_seed(seed)
@@ -58,10 +67,20 @@ class Model:
         """Returns (reply, number_of_input_tokens). Nothing is ever truncated:
         a conversation that does not fit raises RowTooBig."""
         torch = self.torch
-        inputs = self.tok.apply_chat_template(
-            messages, add_generation_prompt=True, return_tensors="pt", return_dict=True
-        )
+        plain = self.prompt_format == "plain"
+        if plain:
+            inputs = self.tok(prompts.plain_prompt(messages), return_tensors="pt")
+            # A base model never decides it is finished, so stop at the closing fence.
+            extra = dict(stop_strings=[prompts.PLAIN_STOP], tokenizer=self.tok)
+        else:
+            inputs = self.tok.apply_chat_template(
+                messages, add_generation_prompt=True, return_tensors="pt", return_dict=True
+            )
+            extra = {}
         n_in = inputs["input_ids"].shape[1]
+        # Some reasoning models (DeepSeek-R1) have the opening <think> in the prompt
+        # itself, so the reply would start mid-thought with no opening tag.
+        think_opened = not plain and self.tok.decode(inputs["input_ids"][0, -8:]).rstrip().endswith("<think>")
         if self.context and n_in + config.MAX_NEW_TOKENS > self.context:
             raise RowTooBig(f"{n_in} input tokens + {config.MAX_NEW_TOKENS} new > context {self.context}")
 
@@ -81,8 +100,14 @@ class Model:
                     max_new_tokens=config.MAX_NEW_TOKENS,
                     pad_token_id=self.tok.eos_token_id,
                     **sampling,
+                    **extra,
                 )
-            return self.tok.decode(out[0, n_in:], skip_special_tokens=True), n_in
+            reply = self.tok.decode(out[0, n_in:], skip_special_tokens=True)
+            if plain:
+                reply = prompts.PLAIN_OPEN + reply
+            elif think_opened:
+                reply = "<think>\n" + reply
+            return reply, n_in
         except Exception as e:
             if "OutOfMemory" in type(e).__name__:
                 raise RowTooBig(f"GPU out of memory at {n_in} input tokens") from None
