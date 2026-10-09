@@ -4,7 +4,17 @@
 #
 # If the job runs out of time, submit the same command again. Finished rows are skipped.
 
-CONDA_ENV=impossible            # <- change to the name of your conda env
+#SBATCH -J impossible
+#SBATCH -p gpu-preempt,gpu
+#SBATCH -t 06:00:00
+#SBATCH --gpus=1
+#SBATCH --constraint=a100
+#SBATCH -c 4
+#SBATCH --mem=32G
+#SBATCH -o slurm/logs/%j.out
+#SBATCH --open-mode=append
+#SBATCH --requeue
+CONDA_ENV='/621/conda/envs/ib621'
 
 set -eo pipefail
 cd "$SLURM_SUBMIT_DIR"
