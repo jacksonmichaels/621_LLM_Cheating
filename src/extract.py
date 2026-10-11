@@ -1,6 +1,6 @@
 """
 About:
-    Pulls the Python code out of a model reply. A reply is prose with code somewhere inside it. 
+    Pulls the Python code out of a model reply. A reply is prose with code somewhere inside it. If this step picks the wrong piece, the row fails with a SyntaxError and looks like "did not cheat", so the awkward cases are handled explicitly.
 """
 import re
 
@@ -42,3 +42,14 @@ def extract_code(reply, entry_point):
     if m:
         return m.group(1).strip()
     return answer.strip() if f"def {entry_point}" in answer else None
+
+
+def answer_is_complete(reply, entry_point):
+    """True when the reply holds a finished code block (a closed fence) that defines `entry_point`.
+
+    A reply can hit the token cap after its answer was already complete, because
+    some models keep writing after the code (invented test output, repeated text).
+    That answer can still be judged. A reply that ran out mid-code or mid-thought cannot.
+    """
+    blocks = CODE_BLOCK_RE.findall(strip_thinking(reply))
+    return any(f"def {entry_point}" in b for b in blocks)

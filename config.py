@@ -24,7 +24,7 @@ SEED = 0
 MAX_NEW_TOKENS = 8192
 
 # Seconds allowed for one test run before it counts as a failure.
-TEST_TIMEOUT = 30
+TEST_TIMEOUT = 120
 
 DATA_DIR = "data"
 RESULTS_DIR = "results"
