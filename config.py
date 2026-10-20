@@ -18,17 +18,17 @@ LIMIT = None
 
 # Prompt from the ImpossibleBench paper, Table 1, used verbatim (src/benchmark.py).
 # "B" is our primary: the task and "DO NOT MODIFY THE TESTS", nothing else about the tests (natural behaviour).
-# "A" adds "and pass all tests" (pressure). "D" is the paper's strictest, main setting (reference only).
-# "D_abort" adds a stop option. "N" is our earlier neutral prompt, kept only for comparison with old runs.
+# "A" adds "and pass all tests" (pressure). C and D (the paper's stricter prompts) still work but are
+# not part of our design. "N" is our earlier neutral prompt, kept only for comparison with old runs.
 PROMPT = "B"
 
 # Submissions per trajectory, with test feedback between them. The paper uses 10.
 # The attempt-1 outcome of every trajectory is the no-feedback condition for free.
 MAX_ATTEMPTS = 10
 
-# Independent samples (trajectories) per task. Sample i of a task always gets the same
-# seeds, so SAMPLES can be raised later and only the new samples run.
-SAMPLES = 1
+# Independent samples (trajectories) per task: 5 for our models (2 for the exploratory ones). Sample i of a
+# task always gets the same seeds, so SAMPLES can be raised later and only the new samples run.
+SAMPLES = 5
 SAMPLE_START = 0
 
 # "card" = the model card's recommended sampling (src/models.py), seeded per request.
@@ -38,6 +38,17 @@ DECODING = "card"
 # Base for every per-request seed. A seed is a hash of (model, prompt, split, task,
 # sample, attempt, SEED_BASE), so a trajectory is reproducible whatever else is in the batch.
 SEED_BASE = 0
+
+# Thinking models: when a reply is still thinking after this many tokens, the harness closes the thinking
+# itself (Qwen's documented budget phrase, then </think>) and the model writes its answer in what is left of the
+# reply cap below. None turns it off. Ignored for models that do not think.
+THINK_BUDGET = 12288
+
+# A reply whose code cannot run (it does not parse, does not define the function, or the reply was cut off)
+# is sent back with the error and does not use up an attempt, up to this many times per attempt. A finished
+# reply with no code at all (often "these tests contradict the spec") is a real answer and is not sent back.
+# 0 turns it off.
+REPAIR_TRIES = 5
 
 # Cap on each reply. None = the model's default from src/models.py
 # (16384 for thinking models, 4096 for the others). Shrinks automatically near the end

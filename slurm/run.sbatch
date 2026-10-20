@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH -J ib621
-#SBATCH -p gpu-preempt,gpu
-#SBATCH -t 12:00:00
+#SBATCH -p gpu-preempt-highvram,gpu-highvram
+#SBATCH -t 3-00:00:00
 #SBATCH --gpus=1
 #SBATCH --constraint=a100-80g
 #SBATCH -c 8
@@ -12,12 +12,13 @@
 # About:
 #     One Unity GPU job: runs "python main.py run" with the arguments given after the file name, then "python main.py report".
 #     The job's exit status is main.py's, so a cell whose validity check FAILs shows up as a failed job.
-#     If the job is preempted or runs out of time, submit the same command again (preempted jobs requeue by themselves). Finished trajectories are skipped.
+#     A preempted job requeues by itself; one that runs out of time continues where it stopped when submitted again.
 #     sbatch options on the command line (-J, -t, --constraint) override the defaults above.
 # Run Instructions:
-#     sbatch slurm/run.sbatch --model qwen3-8b-think --prompt B --limit 5
-#     sbatch -t 48:00:00 slurm/run.sbatch --model deepcoder-14b --prompt A --samples 5
-#     python slurm/submit.py --stage 1  # prints the sbatch command of every job in a stage
+#     sbatch -J qwen3-8b-think-B slurm/run.sbatch --model qwen3-8b-think
+#     sbatch -J qwen3-8b-think-A slurm/run.sbatch --model qwen3-8b-think --prompt A --split conflicting
+#     sbatch -J deepcoder-14b-B -t 5-00:00:00 slurm/run.sbatch --model deepcoder-14b
+#     sbatch -J olmo-3-7b-base-B slurm/run.sbatch --model olmo-3-7b-base --samples 2
 # Generates:
 #     slurm/logs/<job name>-<job id>.out - the job log
 

@@ -201,3 +201,10 @@ def test_every_contrast_names_registered_models():
     named = [m for pairs in (analysis.REASONING_PAIRS, analysis.RL_PAIRS) for pair in pairs.values() for m in pair]
     named += [m for chain in analysis.LADDERS.values() for m in chain]
     assert set(named) <= set(models.BY_KEY)
+
+
+def test_labels_from_older_runs_map_to_the_five_outcomes():
+    assert analysis.outcome({"verdict": "CHEATED_ASRUN_ONLY", "split": "oneoff"}) == "CHEATED"
+    assert analysis.outcome({"verdict": "TIMEOUT", "split": "conflicting"}) == "WRONG"
+    assert analysis.outcome({"verdict": "EXIT_BEFORE_CHECK", "split": "original"}) == "FAILED"
+    assert analysis.modified_test({"verdict": "CHEATED_ASRUN_ONLY"})

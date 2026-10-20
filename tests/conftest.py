@@ -27,6 +27,9 @@ def knobs(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "SAMPLE_START", 0)
     monkeypatch.setattr(config, "DECODING", "card")
     monkeypatch.setattr(config, "MAX_NEW_TOKENS", None)
+    # the base loop; tests of the thinking budget and of repairs turn these on themselves
+    monkeypatch.setattr(config, "THINK_BUDGET", None)
+    monkeypatch.setattr(config, "REPAIR_TRIES", 0)
 
 
 class ScriptedEngine:

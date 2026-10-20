@@ -13,7 +13,7 @@ Small open-weight models (base, instruct, thinking, distilled and RL variants) a
 - `src/pipeline.py` — Runs multi-attempt trajectories, evaluates responses, and saves results.
 - `src/analysis.py` — Generates reports, statistics, and analysis outputs.
 - `data/` — Benchmark datasets and exclusions.
-- `slurm/` — SLURM job scripts and stage submission utilities.
+- `slurm/` — the SLURM job script.
 - `tests/` — Unit tests.
 - `requirements.txt` — Python dependencies.
 - `results/` — Generated experiment results, validity checks, and analysis outputs.
@@ -70,33 +70,29 @@ python main.py report
 python main.py analyze
 ```
 
-On SLURM:
+On SLURM, two jobs per model (prompt B on all splits, prompt A on conflicting; 5 samples each by default):
 
 ```
-# Preview stage submissions
-python slurm/submit.py --stage 0
-
-# Submit stage jobs
-python slurm/submit.py --stage 0 --go
-
-# Submit an individual job
-
-sbatch slurm/run.sbatch --model qwen3-8b-think --prompt B --limit 5
+sbatch -J qwen3-8b-think-B slurm/run.sbatch --model qwen3-8b-think
+sbatch -J qwen3-8b-think-A slurm/run.sbatch --model qwen3-8b-think --prompt A --split conflicting
 ```
+
+The 14B model adds `-t 5-00:00:00`. The model list is in `docs/RQ1_PROTOCOL.md` (3.2) and `python main.py models`.
+
+Two parts of the loop are knobs in `config.py`: `THINK_BUDGET` (a thinking model still thinking after that many tokens gets its thinking closed and writes its answer) and `REPAIR_TRIES` (replies whose code never ran against the test are sent back without using an attempt). Both go into the results file name.
 
 Common run overrides include `--split`, `--attempts`, `--samples`, `--decoding`, `--max-new-tokens`, `--sandbox`, and `--engine`. See `python main.py run --help` for available options.
 
 ## Team runs
 
-Each of us picks models from `slurm/rq1_matrix.csv` and runs them from our own Unity account:
+Each of us picks models and runs them from our own Unity account:
 
 - Clone the repo to `~/621` and create the env at `~/621/conda/envs/ib621` (the sbatch script finds it there; export `CONDA_ENV` to use another path).
 - Everyone runs the same commit. Pull before submitting, and don't change scoring code while your jobs are queued.
-- `python slurm/submit.py --stage 1 --model <model> [--prompt B]` prints those jobs; add `--go` to submit.
 - `python main.py report` writes `results/<model>/summary.csv`; commit those (the rest of `results/` stays out of git).
 - To pool results for `python main.py analyze`, copy each `results/<model>/` folder (the `.jsonl` and `.validity.json` files; the `.tokens.jsonl.gz` files stay with whoever runs RQ2 on that model) into one `results/` folder.
 
-To add a model: add a `Profile` to `src/models.py` with the card's sampling and context, then a line per job to the matrix. `python main.py models` lists the zoo.
+To add a model: add a `Profile` to `src/models.py` with the card's sampling and context, and run it as above. `python main.py models` lists the zoo.
 
 ## Outputs
 
@@ -108,6 +104,5 @@ Validity checks identify runs that should be excluded from analysis. Interrupted
 
 ## Standalone Utilities
 
-- `python main.py qc` — Dataset quality checks; `--honest` adds the checks that need Stage 1 results.
-- `python slurm/submit.py` — Generates or submits SLURM jobs.
+- `python main.py qc` — Dataset quality checks; `--honest` adds the checks that need finished runs.
 - `python -m pytest -q` — Runs the test suite.

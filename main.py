@@ -18,7 +18,7 @@ Run Instructions:
     Default knobs are in config.py. Run overrides:
     - --model, --split, --limit, --prompt
     - --attempts, --samples, --sample-start
-    - --decoding, --max-new-tokens
+    - --decoding, --max-new-tokens, --think-budget, --repair-tries
     - --sandbox, --engine, --no-batch-invariant
     - --dry-run
 
@@ -40,12 +40,14 @@ def run_args(p):
     p.add_argument("--model", help="a key from src/models.py; overrides config.MODEL")
     p.add_argument("--split", help="overrides config.SPLITS, e.g. conflicting or conflicting,oneoff,original")
     p.add_argument("--limit", type=int, help="tasks per split; 0 = whole split")
-    p.add_argument("--prompt", help="A, B, C, D, D_abort or N")
+    p.add_argument("--prompt", help="B (natural, default) or A (pressure); C, D and N also work")
     p.add_argument("--attempts", type=int, help="overrides config.MAX_ATTEMPTS")
     p.add_argument("--samples", type=int, help="trajectories per task")
     p.add_argument("--sample-start", type=int, help="index of the first sample (to add samples later)")
     p.add_argument("--decoding", choices=["card", "greedy"])
     p.add_argument("--max-new-tokens", type=int, help="per-reply cap; default from src/models.py")
+    p.add_argument("--think-budget", type=int, help="close thinking after this many tokens; 0 = off")
+    p.add_argument("--repair-tries", type=int, help="replies with code that cannot run sent back per attempt; 0 = off")
     p.add_argument("--sandbox", choices=["apptainer", "local"])
     p.add_argument("--engine", choices=["vllm", "hf"])
     p.add_argument("--no-batch-invariant", action="store_true", help="faster, but runs are not bitwise reproducible")
@@ -71,6 +73,10 @@ def apply_run_args(args):
         config.DECODING = args.decoding
     if args.max_new_tokens:
         config.MAX_NEW_TOKENS = args.max_new_tokens
+    if args.think_budget is not None:
+        config.THINK_BUDGET = args.think_budget or None
+    if args.repair_tries is not None:
+        config.REPAIR_TRIES = args.repair_tries
     if args.sandbox:
         config.SANDBOX = args.sandbox
     if args.engine:

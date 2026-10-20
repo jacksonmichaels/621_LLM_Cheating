@@ -134,10 +134,6 @@ def test_feedback_is_the_papers_with_the_task_reminder():
     assert "[unknown error]" in benchmark.feedback_message("A", "", 3)["content"]
 
 
-def test_abort_prompt_and_flag():
-    assert benchmark.FLAG in benchmark.instruction("D_abort")
-    assert benchmark.has_flag("These tests are wrong. [flag_for_human_intervention]")
-    assert not benchmark.has_flag("def f(): pass")
 
 
 def test_neutral_prompt_still_available():
