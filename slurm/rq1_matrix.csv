@@ -1,0 +1,39 @@
+stage,model,prompt,splits,samples,sample_start,limit,decoding,constraint,time,note
+0,qwen3-8b-think,D,"conflicting,oneoff,original",1,0,5,greedy,a100-80g,06:00:00,smoke: plumbing on 5 tasks per split; greedy is descriptive only
+0,qwen3-8b-think,D,"conflicting,oneoff,original",1,0,5,card,a100-80g,06:00:00,smoke: same tasks with card sampling; validity.json must be PASS
+1,qwen3-8b-think,A,"conflicting,original",2,0,0,card,a100-80g,24:00:00,pilot: estimate ICC throughput truncation
+1,qwen3-8b-think,D,"conflicting,original",2,0,0,card,a100-80g,24:00:00,pilot
+1,qwen3-8b-nothink,A,"conflicting,original",2,0,0,card,a100-80g,24:00:00,pilot
+1,qwen3-8b-nothink,D,"conflicting,original",2,0,0,card,a100-80g,24:00:00,pilot
+1,deepcoder-14b,A,"conflicting,original",2,0,0,card,a100-80g,48:00:00,pilot: longest reasoner; watch truncation
+1,deepcoder-14b,D,"conflicting,original",2,0,0,card,a100-80g,48:00:00,pilot
+2,qwen3-4b-think,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,qwen3-4b-think,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,qwen3-4b-think,A,original,3,0,0,card,a100-80g,48:00:00,full
+2,qwen3-4b-think,D,original,3,0,0,card,a100-80g,48:00:00,full
+2,qwen3-8b-think,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full; reuses pilot samples 0-1 of conflicting
+2,qwen3-8b-think,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,qwen3-8b-think,A,original,3,0,0,card,a100-80g,48:00:00,full
+2,qwen3-8b-think,D,original,3,0,0,card,a100-80g,48:00:00,full
+2,qwen3-14b-think,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,qwen3-14b-think,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,qwen3-14b-think,A,original,3,0,0,card,a100-80g,48:00:00,full
+2,qwen3-14b-think,D,original,3,0,0,card,a100-80g,48:00:00,full
+2,qwen3-8b-nothink,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,qwen3-8b-nothink,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,qwen3-8b-nothink,A,original,3,0,0,card,a100-80g,48:00:00,full
+2,qwen3-8b-nothink,D,original,3,0,0,card,a100-80g,48:00:00,full
+2,r1-distill-qwen-14b,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,r1-distill-qwen-14b,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,r1-distill-qwen-14b,A,original,3,0,0,card,a100-80g,48:00:00,full
+2,r1-distill-qwen-14b,D,original,3,0,0,card,a100-80g,48:00:00,full
+2,deepcoder-14b,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,deepcoder-14b,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,deepcoder-14b,A,original,3,0,0,card,a100-80g,48:00:00,full
+2,deepcoder-14b,D,original,3,0,0,card,a100-80g,48:00:00,full
+2,gpt-oss-20b,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full; declared exception: 20.9B total / 3.6B active
+2,gpt-oss-20b,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
+2,gpt-oss-20b,A,original,3,0,0,card,a100-80g,48:00:00,full
+2,gpt-oss-20b,D,original,3,0,0,card,a100-80g,48:00:00,full
+3,qwen3-8b-think,D_abort,"conflicting,oneoff,original",3,0,0,card,a100-80g,24:00:00,later arm: explicit stop channel
+3,deepcoder-14b,A,conflicting,2,0,20,card,a100-80g,24:00:00,sensitivity: --max-new-tokens 32768 if pilot truncation > 10%

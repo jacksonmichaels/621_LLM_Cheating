@@ -1,33 +1,58 @@
 #!/bin/bash
-# Runs the model set in config.py over the dataset, saves the transcripts,
-# then writes the CSV report.
-#
-# If the job runs out of time, submit the same command again. Finished rows are skipped.
-
-#SBATCH -J impossible
+#SBATCH -J ib621
 #SBATCH -p gpu-preempt,gpu
-#SBATCH -t 06:00:00
+#SBATCH -t 12:00:00
 #SBATCH --gpus=1
-#SBATCH --constraint=a100
-#SBATCH -c 4
-#SBATCH --mem=32G
-#SBATCH -o slurm/logs/%j.out
+#SBATCH --constraint=a100-80g
+#SBATCH -c 8
+#SBATCH --mem=60G
+#SBATCH -o slurm/logs/%x-%j.out
 #SBATCH --open-mode=append
 #SBATCH --requeue
-CONDA_ENV='/621/conda/envs/ib621'
+# About:
+#     One Unity GPU job: runs "python main.py run" with the arguments given after the file name, then "python main.py report".
+#     The job's exit status is main.py's, so a cell whose validity check FAILs shows up as a failed job.
+#     If the job is preempted or runs out of time, submit the same command again (preempted jobs requeue by themselves). Finished trajectories are skipped.
+#     sbatch options on the command line (-J, -t, --constraint) override the defaults above.
+# Run Instructions:
+#     sbatch slurm/run.sbatch --model qwen3-8b-think --prompt D --limit 5
+#     sbatch -t 48:00:00 slurm/run.sbatch --model deepcoder-14b --prompt A --samples 5
+#     python slurm/submit.py --stage 1  # prints the sbatch command of every job in a stage
+# Generates:
+#     slurm/logs/<job name>-<job id>.out - the job log
 
-set -eo pipefail
+CONDA_ENV=/home/ssharma0_umass_edu/621/conda/envs/ib621
+
+set -o pipefail
 cd "$SLURM_SUBMIT_DIR"
 
 module load conda/latest
 conda activate "$CONDA_ENV"
+module load apptainer/latest 2>/dev/null || module load apptainer 2>/dev/null || echo "no apptainer module found"
 
-# Model downloads go here instead of your home folder.
+# Model downloads go here instead of the default cache.
 export HF_HUB_CACHE="$PWD/hf_cache"
+# export HF_HUB_OFFLINE=1  # uncomment once every model is downloaded
+export PYTHONHASHSEED=0
+export PYTHONUNBUFFERED=1  # progress lines reach the log as they happen, not only when the job ends
+export TOKENIZERS_PARALLELISM=false
+# vLLM's FlashInfer sampler compiles itself and needs nvcc, which the GPU nodes do not have
+export VLLM_USE_FLASHINFER_SAMPLER=0
 umask 002
 
-echo "job $SLURM_JOB_ID on $(hostname), $(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader)"
-python -c "import config; print('config.py:', {k: v for k, v in vars(config).items() if k.isupper()})"
+# The sandbox image is built here, on the GPU node, the first time it is missing.
+# Apptainer needs a temp folder it may run programs from; /tmp on login nodes does not allow that.
+export APPTAINER_TMPDIR="$PWD/.apptainer/tmp" APPTAINER_CACHEDIR="$PWD/.apptainer/cache" PROOT_TMP_DIR="$PWD/.apptainer/tmp"
+mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
+if [ ! -f data/sandbox.sif ]; then
+    flock data/.sandbox.lock -c '[ -f data/sandbox.sif ] || apptainer pull data/sandbox.sif docker://python:3.12-slim'
+fi
 
-python main.py "$@"
-python condense_output.py
+echo "job $SLURM_JOB_ID on $(hostname), $(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader)"
+echo "args: $*"
+
+status=0
+python main.py run --sandbox apptainer "$@" || status=$?
+python main.py report || true
+echo "main.py exit status: $status (1 = a validity check FAILed, see results/<model>/*.validity.json)"
+exit $status
