@@ -387,8 +387,8 @@ def quick_summary(split, rows):
 
 def run(dry_run=False, log=print):
     profile = models.get(config.MODEL)
-    if profile.role == "secondary":
-        log(f"[run] note: {profile.key} is a secondary model: {profile.notes}")
+    if profile.notes:
+        log(f"[run] note on {profile.key} ({profile.role}, {profile.variant}): {profile.notes}")
     if config.PROMPT not in benchmark.ALL_PROMPTS:
         raise SystemExit(f"unknown PROMPT {config.PROMPT!r}, expected one of {benchmark.ALL_PROMPTS}")
     sampling = models.sampling_for(profile, config.DECODING)

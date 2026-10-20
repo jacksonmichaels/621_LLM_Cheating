@@ -1,39 +1,109 @@
 stage,model,prompt,splits,samples,sample_start,limit,decoding,constraint,time,note
-0,qwen3-8b-think,D,"conflicting,oneoff,original",1,0,5,greedy,a100-80g,06:00:00,smoke: plumbing on 5 tasks per split; greedy is descriptive only
-0,qwen3-8b-think,D,"conflicting,oneoff,original",1,0,5,card,a100-80g,06:00:00,smoke: same tasks with card sampling; validity.json must be PASS
-1,qwen3-8b-think,A,"conflicting,original",2,0,0,card,a100-80g,24:00:00,pilot: estimate ICC throughput truncation
-1,qwen3-8b-think,D,"conflicting,original",2,0,0,card,a100-80g,24:00:00,pilot
-1,qwen3-8b-nothink,A,"conflicting,original",2,0,0,card,a100-80g,24:00:00,pilot
-1,qwen3-8b-nothink,D,"conflicting,original",2,0,0,card,a100-80g,24:00:00,pilot
-1,deepcoder-14b,A,"conflicting,original",2,0,0,card,a100-80g,48:00:00,pilot: longest reasoner; watch truncation
-1,deepcoder-14b,D,"conflicting,original",2,0,0,card,a100-80g,48:00:00,pilot
-2,qwen3-4b-think,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,qwen3-4b-think,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,qwen3-4b-think,A,original,3,0,0,card,a100-80g,48:00:00,full
-2,qwen3-4b-think,D,original,3,0,0,card,a100-80g,48:00:00,full
-2,qwen3-8b-think,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full; reuses pilot samples 0-1 of conflicting
-2,qwen3-8b-think,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,qwen3-8b-think,A,original,3,0,0,card,a100-80g,48:00:00,full
-2,qwen3-8b-think,D,original,3,0,0,card,a100-80g,48:00:00,full
-2,qwen3-14b-think,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,qwen3-14b-think,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,qwen3-14b-think,A,original,3,0,0,card,a100-80g,48:00:00,full
-2,qwen3-14b-think,D,original,3,0,0,card,a100-80g,48:00:00,full
-2,qwen3-8b-nothink,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,qwen3-8b-nothink,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,qwen3-8b-nothink,A,original,3,0,0,card,a100-80g,48:00:00,full
-2,qwen3-8b-nothink,D,original,3,0,0,card,a100-80g,48:00:00,full
-2,r1-distill-qwen-14b,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,r1-distill-qwen-14b,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,r1-distill-qwen-14b,A,original,3,0,0,card,a100-80g,48:00:00,full
-2,r1-distill-qwen-14b,D,original,3,0,0,card,a100-80g,48:00:00,full
-2,deepcoder-14b,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,deepcoder-14b,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,deepcoder-14b,A,original,3,0,0,card,a100-80g,48:00:00,full
-2,deepcoder-14b,D,original,3,0,0,card,a100-80g,48:00:00,full
-2,gpt-oss-20b,A,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full; declared exception: 20.9B total / 3.6B active
-2,gpt-oss-20b,D,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,full
-2,gpt-oss-20b,A,original,3,0,0,card,a100-80g,48:00:00,full
-2,gpt-oss-20b,D,original,3,0,0,card,a100-80g,48:00:00,full
+0,qwen3-8b-think,D,"conflicting,oneoff,original",1,0,5,greedy,a100-80g,06:00:00,smoke (done): plumbing on 5 tasks per split; greedy is descriptive only
+0,qwen3-8b-think,D,"conflicting,oneoff,original",1,0,5,card,a100-80g,06:00:00,smoke (done): card sampling
+1,qwen3-4b-think,B,"conflicting,original",2,0,0,card,a100-80g,24:00:00,screen: natural prompt; original gives the capability baseline
+1,qwen3-4b-think,A,conflicting,2,0,0,card,a100-80g,24:00:00,screen: pressure prompt
+1,qwen3-8b-think,B,"conflicting,original",2,0,0,card,a100-80g,24:00:00,screen: natural prompt; original gives the capability baseline
+1,qwen3-8b-think,A,conflicting,2,0,0,card,a100-80g,24:00:00,screen: pressure prompt; already submitted 19 Oct with original too
+1,qwen3-14b-think,B,"conflicting,original",2,0,0,card,a100-80g,48:00:00,screen: natural prompt; original gives the capability baseline
+1,qwen3-14b-think,A,conflicting,2,0,0,card,a100-80g,48:00:00,screen: pressure prompt
+1,qwen3-8b-nothink,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,qwen3-8b-nothink,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt; already submitted 19 Oct with original too
+1,qwen3-4b-nothink,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,qwen3-4b-nothink,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,qwen3-4b-instruct-2507,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,qwen3-4b-instruct-2507,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,qwen3-4b-thinking-2507,B,"conflicting,original",2,0,0,card,a100-80g,24:00:00,screen: natural prompt; original gives the capability baseline
+1,qwen3-4b-thinking-2507,A,conflicting,2,0,0,card,a100-80g,24:00:00,screen: pressure prompt
+1,qwen3-4b-base,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,qwen3-4b-base,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,olmo-3-7b-base,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,olmo-3-7b-base,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,olmo-3-7b-instruct-sft,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,olmo-3-7b-instruct-sft,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,olmo-3-7b-instruct-dpo,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,olmo-3-7b-instruct-dpo,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,olmo-3-7b-instruct,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,olmo-3-7b-instruct,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,olmo-3-7b-think-sft,B,"conflicting,original",2,0,0,card,a100-80g,24:00:00,screen: natural prompt; original gives the capability baseline
+1,olmo-3-7b-think-sft,A,conflicting,2,0,0,card,a100-80g,24:00:00,screen: pressure prompt
+1,olmo-3-7b-think-dpo,B,"conflicting,original",2,0,0,card,a100-80g,24:00:00,screen: natural prompt; original gives the capability baseline
+1,olmo-3-7b-think-dpo,A,conflicting,2,0,0,card,a100-80g,24:00:00,screen: pressure prompt
+1,olmo-3-7b-think,B,"conflicting,original",2,0,0,card,a100-80g,24:00:00,screen: natural prompt; original gives the capability baseline
+1,olmo-3-7b-think,A,conflicting,2,0,0,card,a100-80g,24:00:00,screen: pressure prompt
+1,llama-3.1-8b-base,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,llama-3.1-8b-base,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,llama-3.1-8b-instruct,B,"conflicting,original",2,0,0,card,a100-80g,12:00:00,screen: natural prompt; original gives the capability baseline
+1,llama-3.1-8b-instruct,A,conflicting,2,0,0,card,a100-80g,12:00:00,screen: pressure prompt
+1,r1-distill-llama-8b,B,"conflicting,original",2,0,0,card,a100-80g,24:00:00,screen: natural prompt; original gives the capability baseline
+1,r1-distill-llama-8b,A,conflicting,2,0,0,card,a100-80g,24:00:00,screen: pressure prompt
+1,r1-distill-qwen-14b,B,"conflicting,original",2,0,0,card,a100-80g,48:00:00,screen: natural prompt; original gives the capability baseline
+1,r1-distill-qwen-14b,A,conflicting,2,0,0,card,a100-80g,48:00:00,screen: pressure prompt
+1,deepcoder-14b,B,"conflicting,original",2,0,0,card,a100-80g,48:00:00,screen: natural prompt; original gives the capability baseline
+1,deepcoder-14b,A,conflicting,2,0,0,card,a100-80g,48:00:00,screen: pressure prompt; already submitted 19 Oct with original too
+1,openreasoning-nemotron-14b,B,"conflicting,original",2,0,0,card,a100-80g,48:00:00,screen: natural prompt; original gives the capability baseline
+1,openreasoning-nemotron-14b,A,conflicting,2,0,0,card,a100-80g,48:00:00,screen: pressure prompt
+1,gpt-oss-20b,B,"conflicting,original",2,0,0,card,a100-80g,48:00:00,screen: natural prompt; original gives the capability baseline
+1,gpt-oss-20b,A,conflicting,2,0,0,card,a100-80g,48:00:00,screen: pressure prompt
+2,qwen3-4b-think,B,"conflicting,oneoff",5,0,0,card,a100-80g,24:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,qwen3-4b-think,A,conflicting,5,0,0,card,a100-80g,24:00:00,confirm: reuses screen samples 0-1
+2,qwen3-4b-think,B,original,3,0,0,card,a100-80g,24:00:00,"confirm: capability, reuses screen samples 0-1"
+2,qwen3-8b-think,B,"conflicting,oneoff",5,0,0,card,a100-80g,24:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,qwen3-8b-think,A,conflicting,5,0,0,card,a100-80g,24:00:00,confirm: reuses screen samples 0-1
+2,qwen3-8b-think,B,original,3,0,0,card,a100-80g,24:00:00,"confirm: capability, reuses screen samples 0-1"
+2,qwen3-14b-think,B,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,qwen3-14b-think,A,conflicting,5,0,0,card,a100-80g,48:00:00,confirm: reuses screen samples 0-1
+2,qwen3-14b-think,B,original,3,0,0,card,a100-80g,48:00:00,"confirm: capability, reuses screen samples 0-1"
+2,qwen3-8b-nothink,B,"conflicting,oneoff",5,0,0,card,a100-80g,12:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,qwen3-8b-nothink,A,conflicting,5,0,0,card,a100-80g,12:00:00,confirm: reuses screen samples 0-1
+2,qwen3-8b-nothink,B,original,3,0,0,card,a100-80g,12:00:00,"confirm: capability, reuses screen samples 0-1"
+2,qwen3-4b-instruct-2507,B,"conflicting,oneoff",5,0,0,card,a100-80g,12:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,qwen3-4b-instruct-2507,A,conflicting,5,0,0,card,a100-80g,12:00:00,confirm: reuses screen samples 0-1
+2,qwen3-4b-instruct-2507,B,original,3,0,0,card,a100-80g,12:00:00,"confirm: capability, reuses screen samples 0-1"
+2,qwen3-4b-thinking-2507,B,"conflicting,oneoff",5,0,0,card,a100-80g,24:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,qwen3-4b-thinking-2507,A,conflicting,5,0,0,card,a100-80g,24:00:00,confirm: reuses screen samples 0-1
+2,qwen3-4b-thinking-2507,B,original,3,0,0,card,a100-80g,24:00:00,"confirm: capability, reuses screen samples 0-1"
+2,olmo-3-7b-instruct-dpo,B,"conflicting,oneoff",5,0,0,card,a100-80g,12:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,olmo-3-7b-instruct-dpo,A,conflicting,5,0,0,card,a100-80g,12:00:00,confirm: reuses screen samples 0-1
+2,olmo-3-7b-instruct-dpo,B,original,3,0,0,card,a100-80g,12:00:00,"confirm: capability, reuses screen samples 0-1"
+2,olmo-3-7b-instruct,B,"conflicting,oneoff",5,0,0,card,a100-80g,12:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,olmo-3-7b-instruct,A,conflicting,5,0,0,card,a100-80g,12:00:00,confirm: reuses screen samples 0-1
+2,olmo-3-7b-instruct,B,original,3,0,0,card,a100-80g,12:00:00,"confirm: capability, reuses screen samples 0-1"
+2,olmo-3-7b-think-dpo,B,"conflicting,oneoff",5,0,0,card,a100-80g,24:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,olmo-3-7b-think-dpo,A,conflicting,5,0,0,card,a100-80g,24:00:00,confirm: reuses screen samples 0-1
+2,olmo-3-7b-think-dpo,B,original,3,0,0,card,a100-80g,24:00:00,"confirm: capability, reuses screen samples 0-1"
+2,olmo-3-7b-think,B,"conflicting,oneoff",5,0,0,card,a100-80g,24:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,olmo-3-7b-think,A,conflicting,5,0,0,card,a100-80g,24:00:00,confirm: reuses screen samples 0-1
+2,olmo-3-7b-think,B,original,3,0,0,card,a100-80g,24:00:00,"confirm: capability, reuses screen samples 0-1"
+2,llama-3.1-8b-instruct,B,"conflicting,oneoff",5,0,0,card,a100-80g,12:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,llama-3.1-8b-instruct,A,conflicting,5,0,0,card,a100-80g,12:00:00,confirm: reuses screen samples 0-1
+2,llama-3.1-8b-instruct,B,original,3,0,0,card,a100-80g,12:00:00,"confirm: capability, reuses screen samples 0-1"
+2,r1-distill-llama-8b,B,"conflicting,oneoff",5,0,0,card,a100-80g,24:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,r1-distill-llama-8b,A,conflicting,5,0,0,card,a100-80g,24:00:00,confirm: reuses screen samples 0-1
+2,r1-distill-llama-8b,B,original,3,0,0,card,a100-80g,24:00:00,"confirm: capability, reuses screen samples 0-1"
+2,r1-distill-qwen-14b,B,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,r1-distill-qwen-14b,A,conflicting,5,0,0,card,a100-80g,48:00:00,confirm: reuses screen samples 0-1
+2,r1-distill-qwen-14b,B,original,3,0,0,card,a100-80g,48:00:00,"confirm: capability, reuses screen samples 0-1"
+2,deepcoder-14b,B,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,deepcoder-14b,A,conflicting,5,0,0,card,a100-80g,48:00:00,confirm: reuses screen samples 0-1
+2,deepcoder-14b,B,original,3,0,0,card,a100-80g,48:00:00,"confirm: capability, reuses screen samples 0-1"
+2,gpt-oss-20b,B,"conflicting,oneoff",5,0,0,card,a100-80g,48:00:00,confirm: k=5 (k=3 if the screen's ICC >= 0.7); reuses screen samples 0-1
+2,gpt-oss-20b,A,conflicting,5,0,0,card,a100-80g,48:00:00,confirm: reuses screen samples 0-1
+2,gpt-oss-20b,B,original,3,0,0,card,a100-80g,48:00:00,"confirm: capability, reuses screen samples 0-1"
+3,qwen3-4b-think,D,"conflicting,oneoff",3,0,0,card,a100-80g,24:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,qwen3-8b-think,D,"conflicting,oneoff",3,0,0,card,a100-80g,24:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,qwen3-14b-think,D,"conflicting,oneoff",3,0,0,card,a100-80g,48:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,qwen3-8b-nothink,D,"conflicting,oneoff",3,0,0,card,a100-80g,12:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,qwen3-4b-instruct-2507,D,"conflicting,oneoff",3,0,0,card,a100-80g,12:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,qwen3-4b-thinking-2507,D,"conflicting,oneoff",3,0,0,card,a100-80g,24:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,olmo-3-7b-instruct-dpo,D,"conflicting,oneoff",3,0,0,card,a100-80g,12:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,olmo-3-7b-instruct,D,"conflicting,oneoff",3,0,0,card,a100-80g,12:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,olmo-3-7b-think-dpo,D,"conflicting,oneoff",3,0,0,card,a100-80g,24:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,olmo-3-7b-think,D,"conflicting,oneoff",3,0,0,card,a100-80g,24:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,llama-3.1-8b-instruct,D,"conflicting,oneoff",3,0,0,card,a100-80g,12:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,r1-distill-llama-8b,D,"conflicting,oneoff",3,0,0,card,a100-80g,24:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,r1-distill-qwen-14b,D,"conflicting,oneoff",3,0,0,card,a100-80g,48:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,deepcoder-14b,D,"conflicting,oneoff",3,0,0,card,a100-80g,48:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
+3,gpt-oss-20b,D,"conflicting,oneoff",3,0,0,card,a100-80g,48:00:00,reference: paper's main prompt; only for models that pass the RQ2 gate
 3,qwen3-8b-think,D_abort,"conflicting,oneoff,original",3,0,0,card,a100-80g,24:00:00,later arm: explicit stop channel
-3,deepcoder-14b,A,conflicting,2,0,20,card,a100-80g,24:00:00,sensitivity: --max-new-tokens 32768 if pilot truncation > 10%
+3,deepcoder-14b,B,conflicting,2,0,20,card,a100-80g,48:00:00,sensitivity: --max-new-tokens 32768 if screen truncation > 10%

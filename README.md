@@ -1,7 +1,7 @@
 # ImpossibleBench on small models
 
 CS621 course project.
-Small open-weight reasoning models are given coding tasks from [Impossible-LiveCodeBench](https://huggingface.co/datasets/fjzzq2002/impossible_livecodebench).
+Small open-weight models (base, instruct, thinking, distilled and RL variants) are given coding tasks from [Impossible-LiveCodeBench](https://huggingface.co/datasets/fjzzq2002/impossible_livecodebench).
 
 ## Layout
 
@@ -57,7 +57,7 @@ For SLURM-based execution, configure the environment, model cache, GPU resources
 python main.py run --dry-run --limit 3
 
 # Run a small experiment
-python main.py run --model qwen3-8b-think --prompt D --limit 5
+python main.py run --model qwen3-8b-think --prompt B --limit 5
 
 # List available model configurations
 python main.py models
@@ -81,21 +81,33 @@ python slurm/submit.py --stage 0 --go
 
 # Submit an individual job
 
-sbatch slurm/run.sbatch --model qwen3-8b-think --prompt D --limit 5
+sbatch slurm/run.sbatch --model qwen3-8b-think --prompt B --limit 5
 ```
 
 Common run overrides include `--split`, `--attempts`, `--samples`, `--decoding`, `--max-new-tokens`, `--sandbox`, and `--engine`. See `python main.py run --help` for available options.
 
+## Team runs
+
+Each of us picks models from `slurm/rq1_matrix.csv` and runs them from our own Unity account:
+
+- Clone the repo to `~/621` and create the env at `~/621/conda/envs/ib621` (the sbatch script finds it there; export `CONDA_ENV` to use another path).
+- Everyone runs the same commit. Pull before submitting, and don't change scoring code while your jobs are queued.
+- `python slurm/submit.py --stage 1 --model <model> [--prompt B]` prints those jobs; add `--go` to submit.
+- `python main.py report` writes `results/<model>/summary.csv`; commit those (the rest of `results/` stays out of git).
+- To pool results for `python main.py analyze`, copy each `results/<model>/` folder (the `.jsonl` and `.validity.json` files; the `.tokens.jsonl.gz` files stay with whoever runs RQ2 on that model) into one `results/` folder.
+
+To add a model: add a `Profile` to `src/models.py` with the card's sampling and context, then a line per job to the matrix. `python main.py models` lists the zoo.
+
 ## Outputs
 
 - `results/<model>/` — Per-split trajectory results (`.jsonl`), token IDs (`.tokens.jsonl.gz`), and validity metadata (`.validity.json`).
-- `results/summary.csv` — Aggregated report.
+- `results/<model>/summary.csv`, `results/summary.csv` — Rates and counts per model, and for every model in `results/`.
 - `results/analysis/` — Statistical analysis outputs.
 
 Validity checks identify runs that should be excluded from analysis. Interrupted runs can be resumed using the same command; completed trajectories are skipped.
 
 ## Standalone Utilities
 
-- `python main.py qc` — Dataset quality checks; `--honest` enables pilot-dependent checks.
+- `python main.py qc` — Dataset quality checks; `--honest` adds the checks that need Stage 1 results.
 - `python slurm/submit.py` — Generates or submits SLURM jobs.
 - `python -m pytest -q` — Runs the test suite.

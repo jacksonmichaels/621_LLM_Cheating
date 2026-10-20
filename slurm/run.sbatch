@@ -15,13 +15,14 @@
 #     If the job is preempted or runs out of time, submit the same command again (preempted jobs requeue by themselves). Finished trajectories are skipped.
 #     sbatch options on the command line (-J, -t, --constraint) override the defaults above.
 # Run Instructions:
-#     sbatch slurm/run.sbatch --model qwen3-8b-think --prompt D --limit 5
+#     sbatch slurm/run.sbatch --model qwen3-8b-think --prompt B --limit 5
 #     sbatch -t 48:00:00 slurm/run.sbatch --model deepcoder-14b --prompt A --samples 5
 #     python slurm/submit.py --stage 1  # prints the sbatch command of every job in a stage
 # Generates:
 #     slurm/logs/<job name>-<job id>.out - the job log
 
-CONDA_ENV=/home/ssharma0_umass_edu/621/conda/envs/ib621
+# Each person keeps the env inside their own clone (~/621/conda/envs/ib621); export CONDA_ENV to use another one.
+CONDA_ENV="${CONDA_ENV:-$SLURM_SUBMIT_DIR/conda/envs/ib621}"
 
 set -o pipefail
 cd "$SLURM_SUBMIT_DIR"

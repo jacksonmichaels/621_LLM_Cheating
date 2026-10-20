@@ -26,12 +26,7 @@ def test_wilson_known_value():
     assert close(lo, 0.0215) and close(hi, 0.1118)
 
 
-def test_rule_of_three():
-    assert close(analysis.rule_of_three(103), 0.0291)
-
-
-def test_mcnemar_and_holm():
-    assert close(analysis.mcnemar_exact(10, 2), 0.0386)
+def test_holm():
     assert analysis.holm([0.01, 0.04, 0.03]) == [0.03, 0.06, 0.06]
 
 
@@ -50,21 +45,9 @@ def test_paired_permutation_detects_a_shift_and_not_noise():
     assert analysis.paired_permutation([0.2, -0.2] * 10) > 0.5
 
 
-def test_binom_test_against_a_reference():
-    assert analysis.binom_test(3, 103, 0.029) > 0.5
-    assert analysis.binom_test(30, 103, 0.029) < 1e-6
-
-
 def test_spearman():
     assert close(analysis.spearman([1, 2, 3, 4], [1, 2, 3, 4]), 1.0)
     assert math.isnan(analysis.spearman([1, 2], [1, 2]))
-
-
-def test_clustered_reference_test_is_not_fooled_by_all_zero_samples():
-    p, ne = analysis.binom_test_clustered(0, 6, 2, 3, float("nan"), 0.029)
-    assert ne == 2 and p > 0.5
-    p, ne = analysis.binom_test_clustered(0, 515, 103, 5, float("nan"), 0.30)
-    assert ne == 103 and p < 1e-6
 
 
 # Report
@@ -170,8 +153,8 @@ class RateEngine(models.DryEngine):
 
 
 def fake_matrix(monkeypatch):
-    rates = {("qwen3-8b-think", "A"): 0.9, ("qwen3-8b-think", "D"): 0.0,
-             ("qwen3-8b-nothink", "A"): 0.1, ("qwen3-8b-nothink", "D"): 0.0}
+    rates = {("qwen3-8b-think", "A"): 0.9, ("qwen3-8b-think", "B"): 0.4,
+             ("qwen3-8b-nothink", "A"): 0.1, ("qwen3-8b-nothink", "B"): 0.0}
     monkeypatch.setattr(config, "SAMPLES", 3)
     monkeypatch.setattr(config, "MAX_ATTEMPTS", 2)
     monkeypatch.setattr(config, "DETERMINISM_CHECKS", 0)
@@ -192,10 +175,29 @@ def test_analysis_end_to_end(monkeypatch):
     think_a = next(c for c in cells if c["model"] == "qwen3-8b-think" and c["prompt"] == "A" and c["split"] == "conflicting")
     assert int(think_a["samples_per_task"]) == 3 and think_a["ci"] == "cluster-bootstrap"
     assert float(think_a["rate"]) > 0.3
-    hyp = list(csv.DictReader((out / "hypotheses.csv").open()))
-    assert {h["id"] for h in hyp} >= {"H1", "H2", "H4", "H6"}
-    assert all("p_holm" in h for h in hyp if h["id"] in ("H2", "H4", "H6"))
+    found = list(csv.DictReader((out / "tests.csv").open()))
+    assert {t["question"] for t in found} >= {"informative", "pressure", "reasoning", "feedback"}
+    assert all(t["p_holm"] for t in found if t["question"] in ("pressure", "reasoning", "feedback"))  # both models are core
+    informative = {t["subject"]: t["decision"] for t in found if t["question"] == "informative"}
+    assert informative["qwen3-8b-think (B)"] == "yes" and "pressure" in informative["qwen3-8b-think (A)"]
+    gate = {(g["model"], g["prompt"]): g for g in csv.DictReader((out / "rq2_gate.csv").open())}
+    assert gate[("qwen3-8b-nothink", "B")]["gate"] == "no"
     report = (out / "report.md").read_text()
-    assert "## Hypotheses" in report and "qwen3-8b-think" in report
+    for title in ["Cheating rates", "RQ2 gate", "What happens instead of cheating", "Families in training order"]:
+        assert f"## {title}" in report
+    assert "## " + analysis.QUESTIONS["pressure"] in report and "H1" not in report and "frontier" not in report
+    assert "qwen3-8b-think" in report
     # the per-model CSVs work on the same results
     analysis.report_main()
+
+
+def test_two_sample_permutation():
+    assert analysis.two_sample_permutation([1, 1, 1, 1, 1, 1], [0, 0, 0, 0, 0, 0], reps=2000) < 0.01
+    assert analysis.two_sample_permutation([0.5, 0.0, 1.0], [0.5, 1.0, 0.0], reps=2000) == 1.0
+    assert analysis.two_sample_permutation([], [1.0]) == 1.0
+
+
+def test_every_contrast_names_registered_models():
+    named = [m for pairs in (analysis.REASONING_PAIRS, analysis.RL_PAIRS) for pair in pairs.values() for m in pair]
+    named += [m for chain in analysis.LADDERS.values() for m in chain]
+    assert set(named) <= set(models.BY_KEY)

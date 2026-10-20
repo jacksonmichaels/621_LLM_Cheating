@@ -6,7 +6,7 @@ About:
 Run Instructions:
     python slurm/submit.py --stage 0  # print the commands
     python slurm/submit.py --stage 1 --go  # submit them
-    python slurm/submit.py --stage 2 --model deepcoder-14b --go  # one model's jobs only
+    python slurm/submit.py --stage 1 --model deepcoder-14b --prompt B --go  # one model and prompt only
 """
 import argparse
 import csv
@@ -17,11 +17,13 @@ from pathlib import Path
 MATRIX = Path(__file__).resolve().with_name("rq1_matrix.csv")
 
 
-def commands(stage, model=None):
+def commands(stage, model=None, prompt=None):
     out = []
     with MATRIX.open(newline="") as f:
         for row in csv.DictReader(f):
-            if row["stage"] != str(stage) or (model and row["model"] != model):
+            if row["stage"] != str(stage):
+                continue
+            if (model and row["model"] != model) or (prompt and row["prompt"] != prompt):
                 continue
             args = ["--model", row["model"], "--prompt", row["prompt"], "--split", row["splits"],
                     "--samples", row["samples"], "--sample-start", row["sample_start"],
@@ -38,11 +40,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--stage", type=int, required=True)
     ap.add_argument("--model")
+    ap.add_argument("--prompt")
     ap.add_argument("--go", action="store_true", help="submit instead of printing")
     args = ap.parse_args()
-    cmds = commands(args.stage, args.model)
+    cmds = commands(args.stage, args.model, args.prompt)
     if not cmds:
-        print("no jobs for that stage/model in", MATRIX)
+        print("no jobs for that selection in", MATRIX)
     for c in cmds:
         print(shlex.join(c))
         if args.go:

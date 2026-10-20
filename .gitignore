@@ -4,8 +4,12 @@ hf_cache/
 data/*
 docs/*
 !data/.gitkeep
+!data/exclusions.csv
 results/*
 !results/.gitkeep
 !results/summary.csv
+!results/*/
+results/*/*
+!results/*/summary.csv
 slurm/logs/*
 !slurm/logs/.gitkeep

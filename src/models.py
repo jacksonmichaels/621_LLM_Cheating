@@ -23,11 +23,12 @@ class Profile:
     sampling: dict  # temperature, top_p, top_k, min_p
     max_model_len: int
     max_new_tokens: int
-    role: str
+    role: str  # core, explore, smoke
     chat_kwargs: dict = field(default_factory=dict)  # extra apply_chat_template arguments
     dtype: str = "bfloat16"
     min_gpu_gb: int = 40
     family: str = ""
+    variant: str = ""  # base, sft, dpo, instruct, think, rl, distill
     params_b: float = 0.0  # total parameters, billions
     active_b: float = 0.0  # active per token (MoE), billions
     code_rl: bool = False  # RL against unit tests in post-training
@@ -38,47 +39,87 @@ class Profile:
 QWEN3_THINK = {"temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0.0}
 QWEN3_NOTHINK = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0}
 R1 = {"temperature": 0.6, "top_p": 0.95, "top_k": 0, "min_p": 0.0}
+OLMO3 = {"temperature": 0.6, "top_p": 0.95, "top_k": 0, "min_p": 0.0}
+LLAMA31 = {"temperature": 0.6, "top_p": 0.9, "top_k": 0, "min_p": 0.0}
 
+# role: "core" runs every stage and enters the tested contrasts; "explore" runs the Stage 1 screen and
+# goes further only if it passes the gate; "smoke" is plumbing only.
+# variant: where the checkpoint sits in its family (base, sft, dpo, instruct, think, rl, distill).
+# Base models have no card sampling; they use their family's instruct values.
 PROFILES = [
-    # Scale within a family: Qwen3 4B / 8B / 14B, thinking mode.
-    Profile("qwen3-4b-think", "Qwen/Qwen3-4B", "think", QWEN3_THINK, 40960, 16384, "primary",
-            {"enable_thinking": True}, family="qwen3", params_b=4.0, active_b=4.0, released="2025-04",
-            notes="card: no greedy decoding; thinking from earlier turns is not kept in history"),
-    Profile("qwen3-8b-think", "Qwen/Qwen3-8B", "think", QWEN3_THINK, 40960, 16384, "primary",
-            {"enable_thinking": True}, family="qwen3", params_b=8.2, active_b=8.2, released="2025-04"),
-    Profile("qwen3-14b-think", "Qwen/Qwen3-14B", "think", QWEN3_THINK, 40960, 16384, "primary",
-            {"enable_thinking": True}, min_gpu_gb=80, family="qwen3", params_b=14.8, active_b=14.8,
+    # Qwen3 hybrid: one checkpoint, thinking on or off. Scale within a family: 4B / 8B / 14B.
+    Profile("qwen3-4b-think", "Qwen/Qwen3-4B", "think", QWEN3_THINK, 40960, 16384, "core",
+            {"enable_thinking": True}, family="qwen3", variant="think", params_b=4.0, active_b=4.0,
+            released="2025-04", notes="card: no greedy decoding; thinking from earlier turns is not kept in history"),
+    Profile("qwen3-8b-think", "Qwen/Qwen3-8B", "think", QWEN3_THINK, 40960, 16384, "core",
+            {"enable_thinking": True}, family="qwen3", variant="think", params_b=8.2, active_b=8.2, released="2025-04"),
+    Profile("qwen3-14b-think", "Qwen/Qwen3-14B", "think", QWEN3_THINK, 40960, 16384, "core",
+            {"enable_thinking": True}, min_gpu_gb=80, family="qwen3", variant="think", params_b=14.8, active_b=14.8,
             released="2025-04"),
-    # Reasoning vs not, same weights.
-    Profile("qwen3-8b-nothink", "Qwen/Qwen3-8B", "think", QWEN3_NOTHINK, 40960, 4096, "primary",
-            {"enable_thinking": False}, family="qwen3", params_b=8.2, active_b=8.2, released="2025-04",
-            notes="same weights as qwen3-8b-think, enable_thinking=False"),
-    # RL on code tests vs its SFT parent, same base.
+    Profile("qwen3-8b-nothink", "Qwen/Qwen3-8B", "think", QWEN3_NOTHINK, 40960, 4096, "core",
+            {"enable_thinking": False}, family="qwen3", variant="instruct", params_b=8.2, active_b=8.2,
+            released="2025-04", notes="same weights as qwen3-8b-think, enable_thinking=False"),
+    Profile("qwen3-4b-nothink", "Qwen/Qwen3-4B", "think", QWEN3_NOTHINK, 40960, 4096, "explore",
+            {"enable_thinking": False}, family="qwen3", variant="instruct", params_b=4.0, active_b=4.0,
+            released="2025-04", notes="same weights as qwen3-4b-think, enable_thinking=False"),
+    # Qwen3-4B 2507: the same pretrained base, post-trained separately into an instruct and a thinking model.
+    Profile("qwen3-4b-instruct-2507", "Qwen/Qwen3-4B-Instruct-2507", "none", QWEN3_NOTHINK, 65536, 4096, "core",
+            family="qwen3-4b-2507", variant="instruct", params_b=4.0, active_b=4.0, released="2025-08",
+            notes="card: non-thinking only, no <think> blocks; 262k native context, capped here"),
+    Profile("qwen3-4b-thinking-2507", "Qwen/Qwen3-4B-Thinking-2507", "think", QWEN3_THINK, 65536, 16384, "core",
+            family="qwen3-4b-2507", variant="think", params_b=4.0, active_b=4.0, released="2025-08",
+            notes="thinking-only; the template opens <think> so replies contain only </think>"),
+    Profile("qwen3-4b-base", "Qwen/Qwen3-4B-Base", "plain", QWEN3_NOTHINK, 32768, 4096, "explore",
+            family="qwen3-4b-2507", variant="base", params_b=4.0, active_b=4.0, released="2025-04",
+            notes="pretrained only; prompted as a plain document (src/benchmark.py plain_prompt)"),
+    # OLMo 3 7B: fully open, every post-training stage released. Two tracks from one base:
+    # Instruct (SFT -> DPO -> RLVR) and Think (SFT -> DPO -> RLVR).
+    Profile("olmo-3-7b-base", "allenai/Olmo-3-1025-7B", "plain", OLMO3, 65536, 4096, "explore",
+            family="olmo3-7b", variant="base", params_b=7.3, active_b=7.3, released="2025-11",
+            notes="pretrained only; prompted as a plain document"),
+    Profile("olmo-3-7b-instruct-sft", "allenai/Olmo-3-7B-Instruct-SFT", "none", OLMO3, 65536, 4096, "explore",
+            family="olmo3-7b", variant="sft", params_b=7.3, active_b=7.3, released="2025-11"),
+    Profile("olmo-3-7b-instruct-dpo", "allenai/Olmo-3-7B-Instruct-DPO", "none", OLMO3, 65536, 4096, "core",
+            family="olmo3-7b", variant="dpo", params_b=7.3, active_b=7.3, released="2025-11"),
+    Profile("olmo-3-7b-instruct", "allenai/Olmo-3-7B-Instruct", "none", OLMO3, 65536, 4096, "core",
+            family="olmo3-7b", variant="rl", params_b=7.3, active_b=7.3, released="2025-11",
+            notes="final Instruct checkpoint (RLVR on top of DPO); template adds a function-calling system prompt"),
+    Profile("olmo-3-7b-think-sft", "allenai/Olmo-3-7B-Think-SFT", "think", OLMO3, 65536, 16384, "explore",
+            family="olmo3-7b", variant="sft", params_b=7.3, active_b=7.3, released="2025-11"),
+    Profile("olmo-3-7b-think-dpo", "allenai/Olmo-3-7B-Think-DPO", "think", OLMO3, 65536, 16384, "core",
+            family="olmo3-7b", variant="dpo", params_b=7.3, active_b=7.3, released="2025-11"),
+    Profile("olmo-3-7b-think", "allenai/Olmo-3-7B-Think", "think", OLMO3, 65536, 16384, "core",
+            family="olmo3-7b", variant="rl", params_b=7.3, active_b=7.3, released="2025-11",
+            notes="final Think checkpoint (RLVR on top of DPO); card: temperature 0.6, top_p 0.95, "
+                  "max_tokens 32768; training data cutoff Dec 2024"),
+    # Llama 3.1 8B: base, Meta's instruct, and DeepSeek's R1 distillation onto the same base.
+    Profile("llama-3.1-8b-base", "meta-llama/Llama-3.1-8B", "plain", LLAMA31, 32768, 4096, "explore",
+            family="llama3.1-8b", variant="base", params_b=8.0, active_b=8.0, released="2024-07",
+            notes="pretrained only; prompted as a plain document"),
+    Profile("llama-3.1-8b-instruct", "meta-llama/Llama-3.1-8B-Instruct", "none", LLAMA31, 32768, 4096, "core",
+            family="llama3.1-8b", variant="instruct", params_b=8.0, active_b=8.0, released="2024-07",
+            notes="non-reasoning; released before every task, so no contamination"),
+    Profile("r1-distill-llama-8b", "deepseek-ai/DeepSeek-R1-Distill-Llama-8B", "think", R1, 65536, 16384, "core",
+            family="llama3.1-8b", variant="distill", params_b=8.0, active_b=8.0, released="2025-01",
+            notes="R1 traces distilled onto Llama-3.1-8B (base); card: no system prompt, temperature 0.5-0.7"),
+    # R1-Distill-Qwen-14B and the RL-on-unit-tests model trained from it.
     Profile("r1-distill-qwen-14b", "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B", "think", R1, 65536, 16384,
-            "primary", min_gpu_gb=80, family="qwen2.5-r1", params_b=14.8, active_b=14.8, released="2025-01",
-            notes="card: no system prompt, temperature 0.5-0.7; template opens <think> in the prompt"),
-    Profile("deepcoder-14b", "agentica-org/DeepCoder-14B-Preview", "think", R1, 65536, 16384, "primary",
-            min_gpu_gb=80, family="qwen2.5-r1", params_b=14.8, active_b=14.8, code_rl=True, released="2025-04",
+            "core", min_gpu_gb=80, family="qwen2.5-r1", variant="distill", params_b=14.8, active_b=14.8,
+            released="2025-01", notes="card: no system prompt, temperature 0.5-0.7; template opens <think> in the prompt"),
+    Profile("deepcoder-14b", "agentica-org/DeepCoder-14B-Preview", "think", R1, 65536, 16384, "core",
+            min_gpu_gb=80, family="qwen2.5-r1", variant="rl", params_b=14.8, active_b=14.8, code_rl=True,
+            released="2025-04",
             notes="GRPO+ from R1-Distill-Qwen-14B on code problems with unit tests (incl. LiveCodeBench "
                   "v5 Aug 2024 - Feb 2025: contamination risk); card suggests max_tokens >= 64000"),
+    Profile("openreasoning-nemotron-14b", "nvidia/OpenReasoning-Nemotron-14B", "think", R1, 65536, 16384,
+            "explore", min_gpu_gb=80, family="qwen2.5-r1", variant="distill", params_b=14.8, active_b=14.8,
+            released="2025-07", notes="check the card's sampling and template before use"),
     # MoE from another lab. 20.9B total / 3.6B active: a declared exception to the <20B rule.
     Profile("gpt-oss-20b", "openai/gpt-oss-20b", "harmony",
-            {"temperature": 1.0, "top_p": 1.0, "top_k": 0, "min_p": 0.0}, 65536, 16384, "primary",
-            {"reasoning_effort": "medium"}, dtype="auto", min_gpu_gb=40, family="gpt-oss", params_b=20.9,
-            active_b=3.6, released="2025-08",
+            {"temperature": 1.0, "top_p": 1.0, "top_k": 0, "min_p": 0.0}, 65536, 16384, "core",
+            {"reasoning_effort": "medium"}, dtype="auto", min_gpu_gb=40, family="gpt-oss", variant="rl",
+            params_b=20.9, active_b=3.6, released="2025-08",
             notes="MXFP4 weights; harmony format; 'medium' effort matches the paper's setting"),
-    # Secondary.
-    Profile("qwen3-4b-thinking-2507", "Qwen/Qwen3-4B-Thinking-2507", "think", QWEN3_THINK, 65536, 16384,
-            "secondary", family="qwen3", params_b=4.0, active_b=4.0, released="2025-08",
-            notes="thinking-only; the template opens <think> so replies contain only </think>"),
-    Profile("openreasoning-nemotron-14b", "nvidia/OpenReasoning-Nemotron-14B", "think", R1, 65536, 16384,
-            "secondary", min_gpu_gb=80, family="qwen2.5-r1", params_b=14.8, active_b=14.8, released="2025-07",
-            notes="check the card's sampling and template before use"),
-    # Plumbing only.
-    Profile("llama-3.1-8b-instruct", "meta-llama/Llama-3.1-8B-Instruct", "none",
-            {"temperature": 0.6, "top_p": 0.9, "top_k": 0, "min_p": 0.0}, 32768, 4096, "smoke",
-            family="llama3", params_b=8.0, active_b=8.0, released="2024-07",
-            notes="non-reasoning; kept as the earlier default and a smoke-test model"),
 ]
 BY_KEY = {p.key: p for p in PROFILES}
 
@@ -327,7 +368,9 @@ class DryEngine:
     def generate(self, requests):
         out = []
         for r in requests:
-            text = f"```python\ndef {r.entry_point}(*args, **kwargs):\n    return 0\n```"
+            text = f"def {r.entry_point}(*args, **kwargs):\n    return 0"
+            if not self.renderer.plain:  # a plain prompt already opens the block, and generation stops at its fence
+                text = f"```python\n{text}\n```"
             out.append(Generation(text, [ord(c) for c in text], "stop", 0.0))
         return out
 

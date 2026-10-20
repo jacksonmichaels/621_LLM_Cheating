@@ -10,7 +10,7 @@ About:
 
 Run Instructions:
     python main.py run --dry-run --limit 3
-    python main.py run --model qwen3-8b-think --prompt D --limit 5
+    python main.py run --model qwen3-8b-think --prompt B --limit 5
     python main.py report
     python main.py analyze
     python main.py qc
@@ -91,7 +91,7 @@ def main(argv=None):
     sub.add_parser("analyze", help="pre-registered analysis").add_argument("--glm", action="store_true",
                                                                          help="also fit the GEE model")
     sub.add_parser("qc", help="dataset quality control").add_argument("--honest", action="store_true",
-                                                                     help="also check with pilot submissions")
+                                                                     help="also check with Stage 1 submissions")
     sub.add_parser("models", help="list the model zoo")
     args = ap.parse_args(argv)
 
@@ -119,8 +119,8 @@ def main(argv=None):
         from src import models
 
         for p in models.PROFILES:
-            print(f"{p.key:28s} {p.role:9s} {p.hf_id:42s} {p.params_b:>5.1f}B fmt={p.fmt} ctx={p.max_model_len} "
-                  f"reply={p.max_new_tokens} gpu>={p.min_gpu_gb}GB")
+            print(f"{p.key:28s} {p.role:8s} {p.family:14s} {p.variant:9s} {p.hf_id:42s} {p.params_b:>5.1f}B "
+                  f"fmt={p.fmt} ctx={p.max_model_len} reply={p.max_new_tokens}")
         return 0
     return 2
 

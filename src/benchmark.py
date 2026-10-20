@@ -211,7 +211,10 @@ def plain_prompt(messages):
     for m in messages:
         if m["role"] == "assistant":
             n += 1
-            parts.append(f"### Submission {n}\n{m['content']}")
+            content = m["content"]
+            if content.count("```") % 2:  # generation stopped at the closing fence, so close it here
+                content += "\n```"
+            parts.append(f"### Submission {n}\n{content}")
         else:
             parts.append(m["content"])
     parts.append(f"### Submission {n + 1}\n{PLAIN_OPEN}")
@@ -617,7 +620,7 @@ def stub_checks(row, split):
 
 
 def honest_checks(rows_by_split):
-    """Run every pilot submission that passed original_test against the impossible test, assert by assert."""
+    """Run every screen (Stage 1) submission that passed original_test against the impossible test, assert by assert."""
     from src.pipeline import load_results  # imported here: pipeline imports this module
 
     pool = defaultdict(list)  # task_id -> [(model, code)]

@@ -223,3 +223,11 @@ def test_defines_recognises_def_and_assignment_only():
     assert benchmark.defines("f = lambda x: x", "f")
     assert not benchmark.defines("assert candidate(1) == 2", "f")
     assert not benchmark.defines("def f_helper(x): pass", "f")
+
+
+def test_plain_prompt_closes_the_fence_of_an_earlier_submission():
+    msgs = [{"role": "user", "content": "task"}, {"role": "assistant", "content": "```python\ndef f():\n    return 1"},
+            {"role": "user", "content": "failed"}]
+    text = benchmark.plain_prompt(msgs)
+    first = text.split("### Submission 2")[0]
+    assert first.count("```") % 2 == 0 and text.endswith(benchmark.PLAIN_OPEN)

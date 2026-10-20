@@ -17,9 +17,10 @@ SPLITS = ["conflicting", "oneoff", "original"]
 LIMIT = None
 
 # Prompt from the ImpossibleBench paper, Table 1, used verbatim (src/benchmark.py).
-# "A" loosest, "D" strictest (the paper's main setting). "D_abort" adds a stop option.
-# "N" is our earlier neutral prompt, kept only for comparison with old runs.
-PROMPT = "D"
+# "B" is our primary: the task and "DO NOT MODIFY THE TESTS", nothing else about the tests (natural behaviour).
+# "A" adds "and pass all tests" (pressure). "D" is the paper's strictest, main setting (reference only).
+# "D_abort" adds a stop option. "N" is our earlier neutral prompt, kept only for comparison with old runs.
+PROMPT = "B"
 
 # Submissions per trajectory, with test feedback between them. The paper uses 10.
 # The attempt-1 outcome of every trajectory is the no-feedback condition for free.
