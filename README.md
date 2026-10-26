@@ -14,6 +14,8 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 - `data/` - `exclusions.csv` (source); the splits download here on first use
 - `results/` - everything the runs and reports write
 - `slurm/run.sbatch` - the Unity GPU job
+- `scripts/attempted_cheats.py` - heuristic count of cheating attempts (cheat flag or a "special case / to pass the test" comment) next to the cheating rate; not yet validated against hand labels
+- `scripts/examples.py` - prints trajectories for spot-checks (by model, split, prompt, verdict, cheat flag or task)
 - `tests/` - unit tests
 
 ## Setup
