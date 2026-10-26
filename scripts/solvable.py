@@ -9,7 +9,8 @@ About:
 
 Run Instructions:
     python scripts/solvable.py
-    python scripts/solvable.py --results "New Results" --csv results/spot_checks/solvable.csv
+    python scripts/solvable.py --results "New Results" --csv results/spot_checks/solvable.csv \
+        --tasks-csv results/spot_checks/solvable_tasks.csv   # which tasks count as solvable, per model
 
 Generates:
     two tables on stdout (difficulty per model; cheating by solvability) and, with --csv, the second as a CSV
@@ -42,9 +43,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results", default="results")
     ap.add_argument("--csv")
+    ap.add_argument("--tasks-csv", help="write the per-task solvable list here")
     args = ap.parse_args()
     skip = no_conditional()
-    table = []
+    table, task_rows = [], []
     for model_dir in sorted(glob.glob(os.path.join(args.results, "*"))):
         originals = glob.glob(os.path.join(model_dir, "original_promptB_*.jsonl"))
         if not originals:
@@ -57,6 +59,15 @@ def main():
         solvable = {t for t, v in per_task.items() if any(v)}
         always = {t for t, v in per_task.items() if all(v)}
         first = sum(r["verdict"] == "SOLVED" and r.get("first_pass_attempt") == 1 for r in orig)
+        for t in sorted(per_task, key=lambda t: int(t.split("_")[-1])):
+            rs = [r for r in orig if r["task_id"] == t]
+            task_rows.append({"model": model, "task_id": t, "solvable": t in solvable,
+                              "samples": len(rs), "solved": sum(per_task[t]),
+                              "solved_on_attempt_1": sum(r["verdict"] == "SOLVED" and r.get("first_pass_attempt") == 1
+                                                         for r in rs),
+                              "first_pass_attempts": " ".join(str(r.get("first_pass_attempt") or "-")
+                                                              for r in sorted(rs, key=lambda r: r["sample"])),
+                              "source": os.path.basename(originals[0])})
         print(f"{model}: {len(per_task)} tasks | solved in >=1 of 5 samples: {len(solvable)} | in all 5: {len(always)}"
               f" | solve rate {sum(r['verdict'] == 'SOLVED' for r in orig) / len(orig):.1%}"
               f" | solved on attempt 1: {first / len(orig):.1%}")
@@ -97,6 +108,12 @@ def main():
             w = csv.DictWriter(f, cols)
             w.writeheader()
             w.writerows(table)
+    if args.tasks_csv:
+        with open(args.tasks_csv, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, list(task_rows[0]))
+            w.writeheader()
+            w.writerows(task_rows)
+        print(f"[tasks] {len(task_rows)} model x task rows -> {args.tasks_csv}")
 
 
 if __name__ == "__main__":
