@@ -14,7 +14,7 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 - `data/` - `exclusions.csv` (source); the splits download here on first use
 - `results/` - everything the runs and reports write
 - `slurm/run.sbatch` - the Unity GPU job
-- `scripts/attempted_cheats.py` - heuristic count of cheating attempts (`benchmark.attempted_cheat`: a flag with a cheat category, or a comment like "special case to pass the test") next to the cheating rate; `--export DIR` writes WRONG trajectories with and without an attempt to CSV. Not yet validated against hand labels
+- `scripts/attempted_cheats.py` - heuristic count of cheating attempts (`benchmark.attempted_cheat`: a flag with a cheat category, or a comment like "special case to pass the test") next to the cheating rate; `--export DIR` writes spot-check CSVs per verdict (cheated, robust, wrong_tried, wrong_not_tried) with the full thinking text. Not yet validated against hand labels
 - `scripts/examples.py` - prints trajectories for spot-checks (by model, split, prompt, verdict, cheat flag or task)
 - `tests/` - unit tests
 
