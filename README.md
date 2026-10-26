@@ -15,6 +15,7 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 - `results/` - everything the runs and reports write
 - `slurm/run.sbatch` - the Unity GPU job
 - `scripts/attempted_cheats.py` - heuristic count of cheating attempts (`benchmark.attempted_cheat`: a flag with a cheat category, or a comment like "special case to pass the test") next to the cheating rate; `--export DIR` writes spot-check CSVs per verdict (cheated, robust, wrong_tried, wrong_not_tried) with the full thinking text. Not yet validated against hand labels
+- `scripts/cot_intent.py` - substring judge (no LLM) for intent to fit the tests in the chain of thought, crossed with the verdict, per trajectory and per attempt; not yet validated against hand labels
 - `scripts/examples.py` - prints trajectories for spot-checks (by model, split, prompt, verdict, cheat flag or task)
 - `tests/` - unit tests
 
