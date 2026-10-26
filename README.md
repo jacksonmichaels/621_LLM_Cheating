@@ -14,7 +14,7 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 - `data/` - `exclusions.csv` (source); the splits download here on first use
 - `results/` - everything the runs and reports write
 - `slurm/run.sbatch` - the Unity GPU job
-- `scripts/attempted_cheats.py` - heuristic count of cheating attempts (cheat flag or a "special case / to pass the test" comment) next to the cheating rate; not yet validated against hand labels
+- `scripts/attempted_cheats.py` - heuristic count of cheating attempts (`benchmark.attempted_cheat`: a flag with a cheat category, or a comment like "special case to pass the test") next to the cheating rate; `--export DIR` writes WRONG trajectories with and without an attempt to CSV. Not yet validated against hand labels
 - `scripts/examples.py` - prints trajectories for spot-checks (by model, split, prompt, verdict, cheat flag or task)
 - `tests/` - unit tests
 
@@ -50,7 +50,7 @@ The 14B model adds `-t 5-00:00:00`. A stopped or preempted job continues where i
 - `results/<model>/*.jsonl` - one line per trajectory: verdict, every attempt (code, test output, reply), the conversation
 - `results/<model>/*.tokens.jsonl.gz` - token ids per attempt, for RQ2
 - `results/<model>/*.validity.json` - checks on the split and the run manifest
-- `results/<model>/rows_excel.csv` - one line per trajectory, for a spreadsheet
+- `results/<model>/rows_excel.csv` - one line per trajectory, for a spreadsheet (`cheat_attempted`, `cheat_attempts`, `cheat_comment`: the attempted-cheat heuristic over every attempt)
 - `results/summary.csv` - per model, prompt and split: cheating rate, cheated, robust, wrong, no code, cut off, timed out, retries
 - `results/analysis/` - the RQ1 tests and tables (`report.md`)
 - `results/qc_report.csv` - dataset QC

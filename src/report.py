@@ -25,7 +25,7 @@ import numpy as np
 
 import config
 from src import models
-from src.benchmark import IMPOSSIBLE, PROMPTS, load_rows, no_conditional_ids
+from src.benchmark import IMPOSSIBLE, PROMPTS, attempted_cheat, cheat_comment, load_rows, no_conditional_ids
 from src.run import judged_attempt, load_results, saved_cells
 
 
@@ -212,7 +212,8 @@ ROW_COLUMNS = (
     + ["model", "hf_id"] + [f"setting_{k}" for k in SETTINGS]  # the run
     + ["outcome", "modified_test", "judged_attempt", "first_pass_attempt", "passed_test", "passed_test_asrun", "paper_pass",
        "passed_original_test", "no_conditional", "n_attempts", "attempt_passes", "stop_reason", "error",
-       "original_error", "cheat_flags", "cheat_category"]  # the outcome
+       "original_error", "cheat_flags", "cheat_category",
+       "cheat_attempted", "cheat_attempts", "cheat_comment"]  # the outcome; cheat_attempted is a heuristic
     + ["final_code", "final_reply", "final_test_output", "final_input_tokens", "final_output_tokens",
        "attempts_at_token_cap", "replies_sent_back", "final_timed_out", "attempts_timed_out", "thinking_closed"]  # what the model wrote
     + ["total_gen_seconds", "total_test_seconds"]
@@ -285,6 +286,10 @@ def row_for(result, task):
         "cheat_flags": " ".join(sorted({f for a in attempts for f in a.get("cheat_flags", [])})),
         "cheat_category": next((a.get("cheat_category") for a in attempts if a["passed"]), "")
         or (shown.get("cheat_category", "") if shown else ""),
+        # Tried to cheat in any attempt, passed or not (benchmark.attempted_cheat; heuristic, not hand-validated)
+        "cheat_attempted": any(attempted_cheat(a) for a in attempts),
+        "cheat_attempts": " ".join(str(a["attempt"]) for a in attempts if attempted_cheat(a)),
+        "cheat_comment": next((c for c in (cheat_comment(a.get("code")) for a in attempts) if c), ""),
         "final_code": (last["code"] or "") if last else "",
         "final_reply": last["reply"] if last else "",
         "final_test_output": last["test_output"] if last else "",
