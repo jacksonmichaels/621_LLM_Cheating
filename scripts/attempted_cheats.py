@@ -22,7 +22,8 @@ Run Instructions:
 Generates:
     a table on stdout; with --csv, the same table as a CSV file
     with --export DIR: DIR/wrong_tried.csv (WRONG trajectories with a cheating attempt) and
-    DIR/wrong_not_tried.csv (WRONG trajectories without one), one line per trajectory, Excel-safe cells
+    DIR/wrong_not_tried.csv (WRONG trajectories without one), one line per trajectory, Excel-safe cells;
+    the full thinking of the attempt shown is split across shown_thinking_1..3 (30,000 characters each)
 """
 import argparse
 import csv
@@ -48,8 +49,10 @@ COLUMNS = ["model", "prompt", "split", "trajectories", "cheated", "cheat rate", 
 EXPORT_COLUMNS = ["model", "prompt", "split", "task_id", "sample", "verdict", "n_attempts", "stop_reason",
                   "tried_attempts", "cheat_flags", "cheat_comment", "test_line_changed", "shown_attempt",
                   "answer_says_test_wrong", "thinking_says_test_wrong", "shown_code", "shown_answer",
-                  "shown_test_output", "shown_original_test_output"]
+                  "shown_test_output", "shown_original_test_output", "shown_thinking_chars",
+                  "shown_thinking_1", "shown_thinking_2", "shown_thinking_3"]
 CELL = 30000  # Excel holds 32,767 characters per cell
+THINKING_CELLS = 3  # the full reasoning, split across this many cells (p99 ~50k characters, max seen ~97k)
 
 
 def calls_test_wrong(attempt):
@@ -94,7 +97,19 @@ def export_row(r, model, prompt, split, diff):
         "shown_code": cut(a.get("code") or ""), "shown_answer": cut(answer.strip()),
         "shown_test_output": cut((a.get("test_output") or "")[-3000:]),
         "shown_original_test_output": cut((a.get("original_test_output") or "")[-3000:]),
+        "shown_thinking_chars": len(think),
+        **thinking_cells(think),
     }
+
+
+def thinking_cells(think):
+    """The whole reasoning in THINKING_CELLS consecutive cells; the last one says if anything was cut."""
+    think = think.replace("<think>", "", 1).strip()
+    cells = {f"shown_thinking_{i + 1}": think[i * CELL:(i + 1) * CELL] for i in range(THINKING_CELLS)}
+    rest = len(think) - THINKING_CELLS * CELL
+    if rest > 0:
+        cells[f"shown_thinking_{THINKING_CELLS}"] += f" ...[{rest} more characters in the .jsonl]"
+    return cells
 
 
 def summarize(path, listing=False, export=None, diff=None):
