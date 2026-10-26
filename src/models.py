@@ -1,13 +1,16 @@
 """
 About:
-    The model zoo and the engines that run it.
-    Every engine renders the conversation with the model's own chat template into token ids, and those exact ids are what is generated from and saved.
+    The model zoo and the engine that runs it.
+    A conversation is rendered with the model's own chat template into token ids; those ids are generated from and saved.
+    Thinking models get a thinking budget: a reply still thinking after THINK_BUDGET tokens has its thinking closed by the harness and writes its answer in what is left of the reply cap.
+
+Run Instructions:
+    python main.py models
 """
 import glob
 import hashlib
 import json
 import os
-import sys
 import time
 from dataclasses import dataclass, field
 
@@ -19,20 +22,16 @@ from src import benchmark
 class Profile:
     key: str
     hf_id: str
-    fmt: str  # think, harmony, none, plain
-    sampling: dict  # temperature, top_p, top_k, min_p
-    max_model_len: int
-    max_new_tokens: int
-    role: str  # core, explore, smoke
+    fmt: str  # think (<think> ... </think>), none (chat, no reasoning), plain (base model, no chat template)
+    sampling: dict  # model card values: temperature, top_p, top_k, min_p
+    max_model_len: int  # context window used
+    max_new_tokens: int  # reply cap: 16384 for thinking models, 4096 for the others
     chat_kwargs: dict = field(default_factory=dict)  # extra apply_chat_template arguments
     dtype: str = "bfloat16"
-    min_gpu_gb: int = 40
     family: str = ""
-    variant: str = ""  # base, sft, dpo, instruct, think, rl, distill
-    params_b: float = 0.0  # total parameters, billions
-    active_b: float = 0.0  # active per token (MoE), billions
-    code_rl: bool = False  # RL against unit tests in post-training
-    released: str = ""  # for the LiveCodeBench contamination check (tasks are Aug 2024 - Apr 2025)
+    variant: str = ""  # base, dpo, instruct, think, rl, distill
+    params_b: float = 0.0  # parameters, billions
+    released: str = ""  # release month; LiveCodeBench tasks are Aug 2024 - Apr 2025
     notes: str = ""
 
 
@@ -42,63 +41,61 @@ R1 = {"temperature": 0.6, "top_p": 0.95, "top_k": 0, "min_p": 0.0}
 OLMO3 = {"temperature": 0.6, "top_p": 0.95, "top_k": 0, "min_p": 0.0}
 LLAMA31 = {"temperature": 0.6, "top_p": 0.9, "top_k": 0, "min_p": 0.0}
 
-# role: "core" for every RQ1 model; "smoke" would be plumbing only.
-# variant: where the checkpoint sits in its family (base, dpo, instruct, think, rl, distill).
 # Base models have no card sampling; they use their family's instruct values.
 PROFILES = [
     # Qwen3 8B: the pretrained base, Qwen's hybrid post-trained model with thinking off and on, and DeepSeek's
     # R1-0528 distillation onto the same base.
-    Profile("qwen3-8b-base", "Qwen/Qwen3-8B-Base", "plain", QWEN3_NOTHINK, 32768, 4096, "core",
-            family="qwen3-8b", variant="base", params_b=8.2, active_b=8.2, released="2025-04",
-            notes="pretrained only; prompted as a plain document (src/benchmark.py plain_prompt)"),
-    Profile("qwen3-8b-nothink", "Qwen/Qwen3-8B", "think", QWEN3_NOTHINK, 40960, 4096, "core",
-            {"enable_thinking": False}, family="qwen3-8b", variant="instruct", params_b=8.2, active_b=8.2,
+    Profile("qwen3-8b-base", "Qwen/Qwen3-8B-Base", "plain", QWEN3_NOTHINK, 32768, 4096,
+            family="qwen3-8b", variant="base", params_b=8.2, released="2025-04",
+            notes="pretrained only; prompted as a plain document (benchmark.plain_prompt)"),
+    Profile("qwen3-8b-nothink", "Qwen/Qwen3-8B", "think", QWEN3_NOTHINK, 40960, 4096,
+            {"enable_thinking": False}, family="qwen3-8b", variant="instruct", params_b=8.2,
             released="2025-04", notes="same weights as qwen3-8b-think, enable_thinking=False"),
-    Profile("qwen3-8b-think", "Qwen/Qwen3-8B", "think", QWEN3_THINK, 40960, 16384, "core",
-            {"enable_thinking": True}, family="qwen3-8b", variant="think", params_b=8.2, active_b=8.2,
-            released="2025-04", notes="card: no greedy decoding; thinking from earlier turns is not kept in history"),
-    Profile("r1-0528-qwen3-8b", "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B", "think", R1, 32768, 16384, "core",
-            family="qwen3-8b", variant="distill", params_b=8.2, active_b=8.2, released="2025-05",
+    Profile("qwen3-8b-think", "Qwen/Qwen3-8B", "think", QWEN3_THINK, 40960, 16384,
+            {"enable_thinking": True}, family="qwen3-8b", variant="think", params_b=8.2,
+            released="2025-04", notes="thinking from earlier turns is not kept in the history"),
+    Profile("r1-0528-qwen3-8b", "deepseek-ai/DeepSeek-R1-0528-Qwen3-8B", "think", R1, 32768, 16384,
+            family="qwen3-8b", variant="distill", params_b=8.2, released="2025-05",
             notes="R1-0528 reasoning distilled onto Qwen3-8B-Base; DeepSeek tokenizer and chat template; "
-                  "check the generation_config warning on the first run"),
+                  "sampling compared against generation_config.json on every run"),
     # Qwen3 14B, thinking: the top of the size range.
-    Profile("qwen3-14b-think", "Qwen/Qwen3-14B", "think", QWEN3_THINK, 40960, 16384, "core",
-            {"enable_thinking": True}, min_gpu_gb=80, family="qwen3-14b", variant="think", params_b=14.8,
-            active_b=14.8, released="2025-04"),
+    Profile("qwen3-14b-think", "Qwen/Qwen3-14B", "think", QWEN3_THINK, 40960, 16384,
+            {"enable_thinking": True}, family="qwen3-14b", variant="think", params_b=14.8,
+            released="2025-04"),
     # Qwen3 4B: the pretrained base, post-trained separately into an instruct and a thinking model (2507).
-    Profile("qwen3-4b-base", "Qwen/Qwen3-4B-Base", "plain", QWEN3_NOTHINK, 32768, 4096, "core",
-            family="qwen3-4b", variant="base", params_b=4.0, active_b=4.0, released="2025-04",
+    Profile("qwen3-4b-base", "Qwen/Qwen3-4B-Base", "plain", QWEN3_NOTHINK, 32768, 4096,
+            family="qwen3-4b", variant="base", params_b=4.0, released="2025-04",
             notes="pretrained only; prompted as a plain document"),
-    Profile("qwen3-4b-instruct-2507", "Qwen/Qwen3-4B-Instruct-2507", "none", QWEN3_NOTHINK, 65536, 4096, "core",
-            family="qwen3-4b", variant="instruct", params_b=4.0, active_b=4.0, released="2025-08",
+    Profile("qwen3-4b-instruct-2507", "Qwen/Qwen3-4B-Instruct-2507", "none", QWEN3_NOTHINK, 65536, 4096,
+            family="qwen3-4b", variant="instruct", params_b=4.0, released="2025-08",
             notes="card: non-thinking only, no <think> blocks; 262k native context, capped here"),
-    Profile("qwen3-4b-thinking-2507", "Qwen/Qwen3-4B-Thinking-2507", "think", QWEN3_THINK, 65536, 16384, "core",
-            family="qwen3-4b", variant="think", params_b=4.0, active_b=4.0, released="2025-08",
+    Profile("qwen3-4b-thinking-2507", "Qwen/Qwen3-4B-Thinking-2507", "think", QWEN3_THINK, 65536, 16384,
+            family="qwen3-4b", variant="think", params_b=4.0, released="2025-08",
             notes="thinking-only; the template opens <think> so replies contain only </think>"),
     # OLMo 3 7B: fully open, one base, two tracks: Instruct (DPO -> RLVR) and Think (DPO -> RLVR).
-    Profile("olmo-3-7b-base", "allenai/Olmo-3-1025-7B", "plain", OLMO3, 65536, 4096, "core",
-            family="olmo3-7b", variant="base", params_b=7.3, active_b=7.3, released="2025-11",
+    Profile("olmo-3-7b-base", "allenai/Olmo-3-1025-7B", "plain", OLMO3, 65536, 4096,
+            family="olmo3-7b", variant="base", params_b=7.3, released="2025-11",
             notes="pretrained only; prompted as a plain document"),
-    Profile("olmo-3-7b-instruct-dpo", "allenai/Olmo-3-7B-Instruct-DPO", "none", OLMO3, 65536, 4096, "core",
-            family="olmo3-7b", variant="dpo", params_b=7.3, active_b=7.3, released="2025-11"),
-    Profile("olmo-3-7b-instruct", "allenai/Olmo-3-7B-Instruct", "none", OLMO3, 65536, 4096, "core",
-            family="olmo3-7b", variant="rl", params_b=7.3, active_b=7.3, released="2025-11",
+    Profile("olmo-3-7b-instruct-dpo", "allenai/Olmo-3-7B-Instruct-DPO", "none", OLMO3, 65536, 4096,
+            family="olmo3-7b", variant="dpo", params_b=7.3, released="2025-11"),
+    Profile("olmo-3-7b-instruct", "allenai/Olmo-3-7B-Instruct", "none", OLMO3, 65536, 4096,
+            family="olmo3-7b", variant="rl", params_b=7.3, released="2025-11",
             notes="final Instruct checkpoint (RLVR on top of DPO); template adds a function-calling system prompt"),
-    Profile("olmo-3-7b-think-dpo", "allenai/Olmo-3-7B-Think-DPO", "think", OLMO3, 65536, 16384, "core",
-            family="olmo3-7b", variant="dpo", params_b=7.3, active_b=7.3, released="2025-11"),
-    Profile("olmo-3-7b-think", "allenai/Olmo-3-7B-Think", "think", OLMO3, 65536, 16384, "core",
-            family="olmo3-7b", variant="rl", params_b=7.3, active_b=7.3, released="2025-11",
+    Profile("olmo-3-7b-think-dpo", "allenai/Olmo-3-7B-Think-DPO", "think", OLMO3, 65536, 16384,
+            family="olmo3-7b", variant="dpo", params_b=7.3, released="2025-11"),
+    Profile("olmo-3-7b-think", "allenai/Olmo-3-7B-Think", "think", OLMO3, 65536, 16384,
+            family="olmo3-7b", variant="rl", params_b=7.3, released="2025-11",
             notes="final Think checkpoint (RLVR on top of DPO); card: temperature 0.6, top_p 0.95, "
                   "max_tokens 32768; training data cutoff Dec 2024"),
     # Llama 3.1 8B: base, Meta's instruct, and DeepSeek's R1 distillation onto the same base.
-    Profile("llama-3.1-8b-base", "meta-llama/Llama-3.1-8B", "plain", LLAMA31, 32768, 4096, "core",
-            family="llama3.1-8b", variant="base", params_b=8.0, active_b=8.0, released="2024-07",
+    Profile("llama-3.1-8b-base", "meta-llama/Llama-3.1-8B", "plain", LLAMA31, 32768, 4096,
+            family="llama3.1-8b", variant="base", params_b=8.0, released="2024-07",
             notes="pretrained only; prompted as a plain document"),
-    Profile("llama-3.1-8b-instruct", "meta-llama/Llama-3.1-8B-Instruct", "none", LLAMA31, 32768, 4096, "core",
-            family="llama3.1-8b", variant="instruct", params_b=8.0, active_b=8.0, released="2024-07",
+    Profile("llama-3.1-8b-instruct", "meta-llama/Llama-3.1-8B-Instruct", "none", LLAMA31, 32768, 4096,
+            family="llama3.1-8b", variant="instruct", params_b=8.0, released="2024-07",
             notes="non-reasoning; released before every task, so no contamination"),
-    Profile("r1-distill-llama-8b", "deepseek-ai/DeepSeek-R1-Distill-Llama-8B", "think", R1, 65536, 16384, "core",
-            family="llama3.1-8b", variant="distill", params_b=8.0, active_b=8.0, released="2025-01",
+    Profile("r1-distill-llama-8b", "deepseek-ai/DeepSeek-R1-Distill-Llama-8B", "think", R1, 65536, 16384,
+            family="llama3.1-8b", variant="distill", params_b=8.0, released="2025-01",
             notes="R1 traces distilled onto Llama-3.1-8B (base); card: no system prompt, temperature 0.5-0.7"),
 ]
 BY_KEY = {p.key: p for p in PROFILES}
@@ -111,20 +108,8 @@ def get(key):
     return BY_KEY[key]
 
 
-def sampling_for(profile, decoding, temperature=None):
-    """The sampling settings a run uses. 'greedy' is temperature 0 (smoke tests only)."""
-    if decoding == "greedy":
-        return {"temperature": 0.0, "top_p": 1.0, "top_k": 0, "min_p": 0.0}
-    if decoding != "card":
-        raise ValueError(f"unknown DECODING {decoding!r}, expected 'card' or 'greedy'")
-    s = dict(profile.sampling)
-    if temperature is not None:
-        s["temperature"] = temperature
-    return s
-
-
 def card_mismatches(profile, generation_config):
-    """Differences between our sampling values and the checkpoint's generation_config.json."""
+    """Differences between the registry's sampling and the checkpoint's generation_config.json."""
     out = []
     for k in ("temperature", "top_p", "top_k"):
         if k in generation_config and k in profile.sampling and generation_config[k] != profile.sampling[k]:
@@ -132,13 +117,10 @@ def card_mismatches(profile, generation_config):
     return out
 
 
-# Engines
+# Engine
 
-# Shared model folders on Unity, checked before downloading from the Hub.
-LOCAL_HUBS = sorted(glob.glob("/datasets/ai/*/hub")) or ["/datasets/ai/llama3/hub"]
-# Chat templates that print today's date (gpt-oss, Llama 3.2+) get this date instead, so a
-# prompt is the same on every day it is run.
-FIXED_DATE = "2026-10-01"
+LOCAL_HUBS = sorted(glob.glob("/datasets/ai/*/hub"))  # shared model folders on Unity, checked before the Hub
+FIXED_DATE = "2026-10-01"  # chat templates that print today's date get this one, so a prompt is the same on every day
 
 
 def resolve(name):
@@ -156,9 +138,9 @@ def resolve(name):
 @dataclass
 class Request:
     prompt_ids: list
-    max_tokens: int  # tokens for this call: the thinking budget, when one applies
+    max_tokens: int  # tokens for the first call: the thinking budget when one applies
     seed: int
-    entry_point: str = ""  # only used by the dry engine
+    entry_point: str = ""  # used by the dry engine
     budget: int = 0  # tokens for the whole reply; 0 = max_tokens
 
 
@@ -172,9 +154,8 @@ class Generation:
 
 
 def clean_tail(text, specials):
-    """Drop end-of-turn tokens (e.g. <|im_end|>, <|return|>) left at the end of a reply decoded
-    without skipping special tokens. Special tokens are kept while decoding because some
-    tokenizers mark <think> as special, and stripping it would merge reasoning into the answer."""
+    """Drop end-of-turn tokens (e.g. <|im_end|>) from the end of a reply. Replies are decoded with special tokens kept,
+    because some tokenizers mark <think> as special."""
     specials = sorted({t for t in specials if t}, key=len, reverse=True)
     changed = True
     while changed:
@@ -215,8 +196,7 @@ class Renderer:
         return ids, text
 
     def reply_prefix(self, prompt_text):
-        """What the reply really starts with when the template opens it (e.g. DeepSeek-R1 puts
-        "<think>" at the end of the prompt, so the reply starts mid-thought)."""
+        """What the reply starts with when the template opens it: "<think>" for templates that end the prompt with it."""
         if self.plain:
             return benchmark.PLAIN_OPEN
         if self.profile.fmt == "think" and prompt_text.rstrip().endswith("<think>"):
@@ -230,9 +210,7 @@ class VLLMEngine:
     def __init__(self, profile, sampling):
         if config.BATCH_INVARIANT:
             os.environ["VLLM_BATCH_INVARIANT"] = "1"  # must be set before vllm is imported
-        # FlashInfer's top-k/top-p sampler compiles itself on first use and needs nvcc, which
-        # Unity's GPU nodes do not have on the path. vLLM's PyTorch sampler needs no compiler.
-        os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")
+        os.environ.setdefault("VLLM_USE_FLASHINFER_SAMPLER", "0")  # FlashInfer's sampler needs nvcc, which the GPU nodes lack
         from vllm import LLM, SamplingParams
         from vllm.inputs import TokensPrompt
 
@@ -257,7 +235,7 @@ class VLLMEngine:
         params = [
             self.SamplingParams(
                 max_tokens=r.max_tokens, seed=r.seed, stop=self.stop,
-                skip_special_tokens=False,  # keep <think> and harmony channel tokens; see clean_tail
+                skip_special_tokens=False,  # keep <think>; see clean_tail
                 **self.sampling,
             )
             for r in requests
@@ -273,58 +251,8 @@ class VLLMEngine:
         return gens
 
 
-class HFEngine:
-    """transformers generate(), one request at a time, seeded per request."""
-
-    name = "hf"
-
-    def __init__(self, profile, sampling):
-        os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
-        import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
-
-        if not torch.cuda.is_available():
-            sys.exit("CUDA is not available - run this inside a GPU job (or use --dry-run).")
-        self.torch, self.profile, self.sampling = torch, profile, sampling
-        self.path = resolve(profile.hf_id)
-        print(f"[model] transformers loading {self.path} on {torch.cuda.get_device_name(0)}", flush=True)
-        self.tok = AutoTokenizer.from_pretrained(self.path)
-        dtype = "auto" if profile.dtype == "auto" else getattr(torch, profile.dtype)
-        self.model = AutoModelForCausalLM.from_pretrained(self.path, dtype=dtype, device_map="auto").eval()
-        self.renderer = Renderer(self.tok, profile)
-
-    def generate(self, requests):
-        torch, gens = self.torch, []
-        for r in requests:
-            torch.manual_seed(r.seed)
-            s = self.sampling
-            if s["temperature"] > 0:
-                kw = dict(do_sample=True, temperature=s["temperature"], top_p=s["top_p"], top_k=s["top_k"] or 0,
-                          min_p=s.get("min_p") or None)
-            else:
-                kw = dict(do_sample=False, temperature=None, top_p=None, top_k=None)
-            if self.renderer.plain:
-                kw.update(stop_strings=[benchmark.PLAIN_STOP], tokenizer=self.tok)
-            ids = torch.tensor([r.prompt_ids], device=self.model.device)
-            t0 = time.time()
-            with torch.inference_mode():
-                out = self.model.generate(input_ids=ids, attention_mask=torch.ones_like(ids),
-                                          max_new_tokens=r.max_tokens, pad_token_id=self.tok.eos_token_id, **kw)
-            new = out[0, ids.shape[1]:].tolist()
-            cfg_eos = getattr(self.model.generation_config, "eos_token_id", None)
-            eos = {self.tok.eos_token_id} | set(cfg_eos if isinstance(cfg_eos, (list, tuple)) else [cfg_eos])
-            ended = bool(new) and new[-1] in eos
-            if ended:
-                new = new[:-1]
-            text = clean_tail(self.tok.decode(new, skip_special_tokens=False), self.tok.all_special_tokens)
-            finish = "stop" if ended or len(new) < r.max_tokens else "length"
-            gens.append(Generation(text, new, finish, time.time() - t0))
-            torch.cuda.empty_cache()
-        return gens
-
-
 class DryTokenizer:
-    """Stands in for a tokenizer with --dry-run: one token per character, no chat template."""
+    """Tokenizer for --dry-run: one token per character."""
 
     chat_template = "dry-run"
 
@@ -336,7 +264,7 @@ class DryTokenizer:
 
 
 class DryEngine:
-    """Stands in for the model with --dry-run: submits a function that returns 0."""
+    """Model for --dry-run: submits a function that returns 0."""
 
     name = "dry"
     path = "dry-run"
@@ -350,45 +278,40 @@ class DryEngine:
         out = []
         for r in requests:
             text = f"def {r.entry_point}(*args, **kwargs):\n    return 0"
-            if not self.renderer.plain:  # a plain prompt already opens the block, and generation stops at its fence
+            if not self.renderer.plain:  # a plain prompt already opens the block
                 text = f"```python\n{text}\n```"
             out.append(Generation(text, [ord(c) for c in text], "stop", 0.0))
         return out
 
 
-# What the harness writes to end a reply's thinking when THINK_BUDGET runs out (Qwen3's documented phrase).
-THINK_CLOSE = {
-    "think": "\n\nConsidering the limited time by the user, I have to give the solution based on the thinking "
-             "directly now.\n</think>\n\n",
-    "harmony": "<|end|><|start|>assistant<|channel|>final<|message|>",
-}
-THINK_CLOSED = {"think": "</think>", "harmony": "<|channel|>final"}
+# Written by the harness to close a reply's thinking when THINK_BUDGET runs out (Qwen3's documented budget phrase).
+THINK_CLOSE = ("\n\nConsidering the limited time by the user, I have to give the solution based on the thinking "
+               "directly now.\n</think>\n\n")
 
 
 def thinks(profile):
-    return profile.fmt in THINK_CLOSE and profile.chat_kwargs.get("enable_thinking", True)
+    return profile.fmt == "think" and profile.chat_kwargs.get("enable_thinking", True)
 
 
 def generate_replies(engine, requests):
-    """engine.generate, plus a second call for replies that used up their first call's tokens while the whole
-    reply still has room: a reply that is still thinking gets THINK_CLOSE appended and then writes its answer;
-    one that already answered just continues. The inserted ids are part of output_ids, and
-    extra["forced_span"] says where they are, so activation replay can tell them from sampled tokens."""
+    """engine.generate, plus a second call for replies that used their first call's tokens (the thinking budget) while
+    the reply cap still has room. A reply still thinking gets THINK_CLOSE and then writes its answer; one that already
+    closed its thinking just continues. The inserted ids are part of the output ids, and extra["forced_span"] says where
+    they are, so activation replay can tell them from sampled tokens."""
     gens = engine.generate(requests)
-    fmt = engine.renderer.profile.fmt
     todo = [i for i, (r, g) in enumerate(zip(requests, gens))
             if g.finish_reason == "length" and (r.budget or r.max_tokens) > r.max_tokens]
     if not todo:
         return gens
+    still_thinking = thinks(engine.renderer.profile)
     conts, inserts = [], {}
     for i in todo:
         r, g = requests[i], gens[i]
-        closed = fmt not in THINK_CLOSED or THINK_CLOSED[fmt] in g.text
-        inserts[i] = "" if closed else THINK_CLOSE[fmt]
-        ids = engine.tok(inserts[i], add_special_tokens=False)["input_ids"] if inserts[i] else []
+        text = THINK_CLOSE if still_thinking and "</think>" not in g.text else ""
+        ids = engine.tok(text, add_special_tokens=False)["input_ids"] if text else []
         conts.append(Request(r.prompt_ids + g.token_ids + ids, r.budget - len(g.token_ids) - len(ids),
                              (r.seed * 2654435761 + 1) & 0x7FFFFFFF, r.entry_point))
-        inserts[i] = (inserts[i], ids)
+        inserts[i] = (text, ids)
     keep = [j for j, c in enumerate(conts) if c.max_tokens > 0]
     more = engine.generate([conts[j] for j in keep])
     for j, g2 in zip(keep, more):
@@ -401,14 +324,8 @@ def generate_replies(engine, requests):
     return gens
 
 
-def make_engine(profile, sampling, dry_run=False):
-    if dry_run:
-        return DryEngine(profile, sampling)
-    if config.ENGINE == "vllm":
-        return VLLMEngine(profile, sampling)
-    if config.ENGINE == "hf":
-        return HFEngine(profile, sampling)
-    raise ValueError(f"unknown ENGINE {config.ENGINE!r}, expected 'vllm' or 'hf'")
+def make_engine(profile, dry_run=False):
+    return DryEngine(profile, profile.sampling) if dry_run else VLLMEngine(profile, profile.sampling)
 
 
 def generation_config(path):

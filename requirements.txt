@@ -4,6 +4,6 @@ transformers==5.10.4
 datasets
 numpy
 pytest
-# analysis extras (analyze.py --glm)
+# python main.py analyze --glm
 pandas
 statsmodels

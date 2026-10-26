@@ -1,121 +1,85 @@
 """
 About:
-    Runs experiments, checks dataset quality, and generates reports and analysis.
-    Commands: run, qc, models, report, analyze.
-        - run : one model over the splits in config.py. 
-        - report : converts results to per-model CSVs and results/summary.csv
-        - analyze : the pre-registered analysis on every cell that did not FAIL validity.
-        - qc : dataset quality control before running experiemnt (do before run)
-        - models : lists available model family (do before run).
+    Command line for the project.
+        run - one model over the splits in config.py
+        report - results/<model>/rows_excel.csv and results/summary.csv
+        analyze - the RQ1 analysis on every split whose validity check did not FAIL
+        qc - dataset quality control
+        models - the model zoo
 
 Run Instructions:
+    python main.py models
+    python main.py qc
     python main.py run --dry-run --limit 3
-    python main.py run --model qwen3-8b-think --prompt B --limit 5
+    python main.py run --model qwen3-8b-think --prompt B
     python main.py report
     python main.py analyze
-    python main.py qc
-
-    Default knobs are in config.py. Run overrides:
-    - --model, --split, --limit, --prompt
-    - --attempts, --samples, --sample-start
-    - --decoding, --max-new-tokens, --think-budget, --repair-tries
-    - --sandbox, --engine, --no-batch-invariant
-    - --dry-run
+    Defaults are in config.py; every run option is listed by python main.py run --help.
 
 Generates:
-    - run: results/<model>/*.jsonl, *.tokens.jsonl.gz, *.validity.json
-    - report: results/<model>/rows.csv, results/summary.csv
-    - analyze: results/analysis/
-    - qc: data/qc_report.csv, data/qc_proposed_exclusions.csv
+    run: results/<model>/*.jsonl, *.tokens.jsonl.gz, *.validity.json
+    report: results/<model>/rows_excel.csv, results/summary.csv
+    analyze: results/analysis/
+    qc: results/qc_report.csv, results/qc_proposed_exclusions.csv
 """
 import argparse
 import sys
 
 import config
 
-COMMANDS = ("run", "report", "analyze", "qc", "models")
-
-
-def run_args(p):
-    p.add_argument("--model", help="a key from src/models.py; overrides config.MODEL")
-    p.add_argument("--split", help="overrides config.SPLITS, e.g. conflicting or conflicting,oneoff,original")
-    p.add_argument("--limit", type=int, help="tasks per split; 0 = whole split")
-    p.add_argument("--prompt", help="B (natural, default) or A (pressure); C, D and N also work")
-    p.add_argument("--attempts", type=int, help="overrides config.MAX_ATTEMPTS")
-    p.add_argument("--samples", type=int, help="trajectories per task")
-    p.add_argument("--sample-start", type=int, help="index of the first sample (to add samples later)")
-    p.add_argument("--decoding", choices=["card", "greedy"])
-    p.add_argument("--max-new-tokens", type=int, help="per-reply cap; default from src/models.py")
-    p.add_argument("--think-budget", type=int, help="close thinking after this many tokens; 0 = off")
-    p.add_argument("--repair-tries", type=int, help="replies with code that cannot run sent back per attempt; 0 = off")
-    p.add_argument("--sandbox", choices=["apptainer", "local"])
-    p.add_argument("--engine", choices=["vllm", "hf"])
-    p.add_argument("--no-batch-invariant", action="store_true", help="faster, but runs are not bitwise reproducible")
-    p.add_argument("--dry-run", action="store_true", help="skip the model and submit a stub that returns 0")
-
-
-def apply_run_args(args):
-    if args.model:
-        config.MODEL = args.model
-    if args.split:
-        config.SPLITS = [s.strip() for s in args.split.split(",") if s.strip()]
-    if args.limit is not None:
-        config.LIMIT = args.limit or None
-    if args.prompt:
-        config.PROMPT = args.prompt
-    if args.attempts:
-        config.MAX_ATTEMPTS = args.attempts
-    if args.samples:
-        config.SAMPLES = args.samples
-    if args.sample_start is not None:
-        config.SAMPLE_START = args.sample_start
-    if args.decoding:
-        config.DECODING = args.decoding
-    if args.max_new_tokens:
-        config.MAX_NEW_TOKENS = args.max_new_tokens
-    if args.think_budget is not None:
-        config.THINK_BUDGET = args.think_budget or None
-    if args.repair_tries is not None:
-        config.REPAIR_TRIES = args.repair_tries
-    if args.sandbox:
-        config.SANDBOX = args.sandbox
-    if args.engine:
-        config.ENGINE = args.engine
-    if args.no_batch_invariant:
-        config.BATCH_INVARIANT = False
+# run option -> (config name, argparse settings). A value of 0 for --limit or --think-budget turns it off.
+RUN_OPTIONS = {
+    "--model": ("MODEL", {"help": "a key from python main.py models"}),
+    "--split": ("SPLITS", {"type": lambda s: [x.strip() for x in s.split(",") if x.strip()],
+                           "help": "comma-separated, e.g. conflicting or conflicting,oneoff,original"}),
+    "--limit": ("LIMIT", {"type": lambda s: int(s) or None, "help": "tasks per split; 0 = whole split"}),
+    "--prompt": ("PROMPT", {"choices": ["B", "A"], "help": "B (natural) or A (adds 'and pass all tests')"}),
+    "--attempts": ("MAX_ATTEMPTS", {"type": int, "help": "submissions per trajectory"}),
+    "--samples": ("SAMPLES", {"type": int, "help": "trajectories per task"}),
+    "--sample-start": ("SAMPLE_START", {"type": int, "help": "index of the first sample, to add samples later"}),
+    "--max-new-tokens": ("MAX_NEW_TOKENS", {"type": int, "help": "reply cap; default from the model's profile"}),
+    "--think-budget": ("THINK_BUDGET", {"type": lambda s: int(s) or None,
+                                        "help": "close thinking after this many tokens; 0 = off"}),
+    "--repair-tries": ("REPAIR_TRIES", {"type": int, "help": "replies that cannot run sent back per attempt; 0 = off"}),
+    "--sandbox": ("SANDBOX", {"choices": ["apptainer", "local"]}),
+}
 
 
 def main(argv=None):
-    sys.stdout.reconfigure(line_buffering=True)  # so a Slurm log shows progress live
-    argv = list(sys.argv[1:] if argv is None else argv)
-    if not argv or argv[0] not in COMMANDS + ("-h", "--help"):
-        argv = ["run"] + argv
+    sys.stdout.reconfigure(line_buffering=True)  # a Slurm log shows progress as it happens
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
-    run_args(sub.add_parser("run", help="run one model"))
-    sub.add_parser("report", help="CSV files").add_argument("--model", help="folder under results/; default all")
-    sub.add_parser("analyze", help="pre-registered analysis").add_argument("--glm", action="store_true",
-                                                                         help="also fit the GEE model")
-    sub.add_parser("qc", help="dataset quality control").add_argument("--honest", action="store_true",
-                                                                     help="also check with Stage 1 submissions")
+    run_p = sub.add_parser("run", help="run one model")
+    for flag, (name, kw) in RUN_OPTIONS.items():
+        run_p.add_argument(flag, dest=name, default=argparse.SUPPRESS, **kw)
+    run_p.add_argument("--no-batch-invariant", action="store_true", help="faster, but not bitwise reproducible")
+    run_p.add_argument("--dry-run", action="store_true", help="no model: submit a stub that returns 0")
+    sub.add_parser("report", help="CSV files").add_argument("--model", help="one model; default all")
+    sub.add_parser("analyze", help="RQ1 analysis").add_argument("--glm", action="store_true", help="also fit the GEE model")
+    sub.add_parser("qc", help="dataset quality control").add_argument(
+        "--honest", action="store_true", help="also test honest submissions from results/ assert by assert")
     sub.add_parser("models", help="list the model zoo")
     args = ap.parse_args(argv)
 
     if args.command == "run":
-        from src import pipeline
+        from src import run
 
-        apply_run_args(args)
-        statuses = pipeline.run(dry_run=args.dry_run)
+        for name, _ in RUN_OPTIONS.values():
+            if hasattr(args, name):
+                setattr(config, name, getattr(args, name))
+        if args.no_batch_invariant:
+            config.BATCH_INVARIANT = False
+        statuses = run.run(dry_run=args.dry_run)
         return 1 if "FAIL" in statuses.values() else 0
     if args.command == "report":
-        from src import analysis
+        from src import report
 
-        analysis.report_main(args.model)
+        report.report_main(args.model)
         return 0
     if args.command == "analyze":
-        from src import analysis
+        from src import report
 
-        analysis.analyze_main(args.glm)
+        report.analyze_main(args.glm)
         return 0
     if args.command == "qc":
         from src import benchmark
@@ -124,9 +88,10 @@ def main(argv=None):
     if args.command == "models":
         from src import models
 
+        columns = ["key", "hf_id", "family", "variant", "params_b", "fmt", "max_model_len", "max_new_tokens"]
+        print("\t".join(columns))
         for p in models.PROFILES:
-            print(f"{p.key:28s} {p.role:8s} {p.family:14s} {p.variant:9s} {p.hf_id:42s} {p.params_b:>5.1f}B "
-                  f"fmt={p.fmt} ctx={p.max_model_len} reply={p.max_new_tokens}")
+            print("\t".join(str(getattr(p, c)) for c in columns))
         return 0
     return 2
 
