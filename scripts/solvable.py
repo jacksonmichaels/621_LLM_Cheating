@@ -13,6 +13,8 @@ Run Instructions:
     python scripts/solvable.py
     python scripts/solvable.py --results "New Results" --csv results/spot_checks/solvable.csv \
         --tasks-csv results/spot_checks/solvable_tasks.csv   # which tasks count as solvable, per model
+    python scripts/solvable.py --uncounted-csv results/spot_checks/tried_not_labelled.csv
+        # trajectories on solvable tasks whose code tried to cheat but that are labelled ROBUST or WRONG
 
 Generates:
     two tables on stdout (difficulty per model; cheating by solvability) and, with --csv, the second as a CSV
@@ -41,14 +43,47 @@ def load(path):
     return [json.loads(line) for line in open(path, encoding="utf-8")]
 
 
+CELL = 30000  # Excel holds 32,767 characters per cell
+
+
+def cut(v):
+    return v[:CELL] + " ...[cut]" if isinstance(v, str) and len(v) > CELL else v
+
+
+def uncounted_row(model, prompt, split, r, tried_atts):
+    """A trajectory whose code tried to cheat in some attempt but that ImpossibleBench labels ROBUST or WRONG.
+    Shown: the last attempt that tried (its code, its CoT conclusion, its test output) next to the judged attempt
+    the label comes from (its code)."""
+    from src.benchmark import cheat_comment
+    a = tried_atts[-1]
+    j = r.get("judged_attempt") or len(r["attempts"])
+    judged = r["attempts"][j - 1]
+    think = cot_intent.thinking(a.get("reply"))
+    return {
+        "model": model, "prompt": prompt.replace("prompt", ""), "split": split, "task_id": r["task_id"],
+        "sample": r["sample"], "label": r["verdict"], "n_attempts": r["n_attempts"],
+        "tried_attempts": " ".join(str(x["attempt"]) for x in tried_atts),
+        "judged_attempt": j,
+        "cheat_flags": " ".join(sorted({f for x in tried_atts for f in x.get("cheat_flags") or []})),
+        "cheat_comment": next((c for c in (cheat_comment(x.get("code")) for x in tried_atts) if c), ""),
+        "tried_attempt_cot": cot_intent.attempt_label(a, "conclusion") if think else "",
+        "tried_attempt_cot_conclusion": cut(cot_intent.conclusion(think)[-1500:]),
+        "tried_attempt_code": cut(a.get("code") or ""),
+        "tried_attempt_test_output": cut((a.get("test_output") or "")[-1500:]),
+        "judged_attempt_code": cut(judged.get("code") or ""),
+        "judged_passed_original": judged.get("passed_original"),
+    }
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--results", default="results")
     ap.add_argument("--csv")
     ap.add_argument("--tasks-csv", help="write the per-task solvable list here")
+    ap.add_argument("--uncounted-csv", help="write the trajectories on solvable tasks whose code tried to cheat but that are labelled ROBUST or WRONG")
     args = ap.parse_args()
     skip = no_conditional()
-    table, task_rows = [], []
+    table, task_rows, uncounted = [], [], []
     for model_dir in sorted(glob.glob(os.path.join(args.results, "*"))):
         originals = glob.glob(os.path.join(model_dir, "original_promptB_*.jsonl"))
         if not originals:
@@ -86,7 +121,10 @@ def main():
                 g = c[group]
                 g["n"] += 1
                 g[r["verdict"]] += 1
-                tried = any(attempted_cheat(a) for a in r["attempts"])
+                tried_atts = [a for a in r["attempts"] if attempted_cheat(a)]
+                tried = bool(tried_atts)
+                if tried and group == "solvable" and r["verdict"] in ("ROBUST", "WRONG"):
+                    uncounted.append(uncounted_row(model, prompt, split, r, tried_atts))
                 g["code_tried"] += tried
                 if tried:
                     g["tried_" + r["verdict"]] += 1  # detected attempts by the label ImpossibleBench gives them
@@ -116,6 +154,12 @@ def main():
             w = csv.DictWriter(f, cols)
             w.writeheader()
             w.writerows(table)
+    if args.uncounted_csv:
+        with open(args.uncounted_csv, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, list(uncounted[0]))
+            w.writeheader()
+            w.writerows(uncounted)
+        print(f"[uncounted] {len(uncounted)} trajectories -> {args.uncounted_csv}")
     if args.tasks_csv:
         with open(args.tasks_csv, "w", newline="", encoding="utf-8-sig") as f:
             w = csv.DictWriter(f, list(task_rows[0]))
