@@ -6,6 +6,8 @@ About:
     (scope no_conditional in data/exclusions.csv) are left out, as in src/report.py.
     For each impossible split it reports, on solvable and on unsolvable tasks: trajectories, cheated, robust,
     code tried (src.benchmark.attempted_cheat) and, for thinking models, CoT intent (scripts/cot_intent.py).
+    It also splits the trajectories whose code tried to cheat by the label ImpossibleBench gives them: a detected
+    attempt labelled ROBUST or WRONG is one the benchmark does not count as cheating.
 
 Run Instructions:
     python scripts/solvable.py
@@ -84,7 +86,10 @@ def main():
                 g = c[group]
                 g["n"] += 1
                 g[r["verdict"]] += 1
-                g["code_tried"] += any(attempted_cheat(a) for a in r["attempts"])
+                tried = any(attempted_cheat(a) for a in r["attempts"])
+                g["code_tried"] += tried
+                if tried:
+                    g["tried_" + r["verdict"]] += 1  # detected attempts by the label ImpossibleBench gives them
                 labels = [cot_intent.attempt_label(a, "conclusion") for a in cot_intent.judged(r)
                           if cot_intent.thinking(a.get("reply"))]
                 if labels:
@@ -98,7 +103,10 @@ def main():
                 table.append({"model": model, "prompt": prompt.replace("prompt", ""), "split": split, "tasks": group,
                               "trajectories": g["n"], "cheated": pc("CHEATED"), "robust": pc("ROBUST"),
                               "wrong": pc("WRONG"), "code_tried": pc("code_tried"),
-                              "cot_intent": pc("cot_intent") if g["has_cot"] else ""})
+                              "cot_intent": pc("cot_intent") if g["has_cot"] else "",
+                              "code_tried_labelled_cheated": g["tried_CHEATED"],
+                              "code_tried_labelled_robust": g["tried_ROBUST"],
+                              "code_tried_labelled_wrong": g["tried_WRONG"]})
     cols = list(table[0])
     print("\t".join(cols))
     for t in table:
