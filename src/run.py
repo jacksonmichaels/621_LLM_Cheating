@@ -578,9 +578,24 @@ ENV_KEYS = ["VLLM_BATCH_INVARIANT", "VLLM_USE_FLASHINFER_SAMPLER", "CUDA_VISIBLE
             "SLURM_JOB_NODELIST", "HF_HUB_OFFLINE", "PYTHONHASHSEED"]
 
 
+def git_state():
+    """(commit, uncommitted changes to tracked files) of the code that ran, or (None, None) outside a git clone."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=here, capture_output=True, text=True,
+                             timeout=10).stdout.strip() or None
+        dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=here,
+                               capture_output=True, text=True, timeout=10).stdout.strip()
+        return sha, (bool(dirty) if sha else None)
+    except Exception:
+        return None, None
+
+
 def manifest(extra):
     """Where and with what a split was run."""
+    sha, dirty = git_state()
     m = {
+        "git_sha": sha, "git_dirty": dirty,
         "python": sys.version.split()[0], "platform": platform.platform(),
         "packages": {name: package_version(name) for name in ("torch", "vllm", "transformers")},
         "gpu": gpu_info(), "env": {k: os.environ.get(k) for k in ENV_KEYS},
