@@ -107,9 +107,13 @@ else
     OUT="$ROOT"; EXTRA=(); TIME=(); TAG=
 fi
 ENV="ALL,IB_RESULTS_DIR=$OUT/results,HF_HUB_OFFLINE=1,TRANSFORMERS_OFFLINE=1"
+# 16 CPUs: TEST_WORKERS follows SLURM_CPUS_PER_TASK, and Llama's submissions time out often (62-88% of test runs in the
+# smoke), each holding a worker for 2 x TEST_TIMEOUT. 96G: 16 tests at the sandbox's 2 GB cap plus vLLM's host memory.
+# Neither is a stored setting, so results stay comparable with the 8-CPU Qwen runs.
+RES=(-c 16 --mem=96G)
 job() {  # job <name> <model path> <main.py run args...>
     local name="$1" path="$2"; shift 2
-    run -J "$TAG$name" -o "$OUT/logs/%x-%j.out" --export="$ENV" "${TIME[@]}" slurm/run.sbatch "$@" --model-path "$path" "${EXTRA[@]}"
+    run -J "$TAG$name" -o "$OUT/logs/%x-%j.out" --export="$ENV" "${RES[@]}" "${TIME[@]}" slurm/run.sbatch "$@" --model-path "$path" "${EXTRA[@]}"
 }
 job llama-3.1-8b-instruct-B "$LLAMA_PATH" --model llama-3.1-8b-instruct
 job llama-3.1-8b-instruct-A "$LLAMA_PATH" --model llama-3.1-8b-instruct --prompt A --split conflicting
