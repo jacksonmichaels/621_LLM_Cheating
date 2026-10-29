@@ -359,8 +359,11 @@ def advance(trajs, engine, on_done, log=lambda *_: None):
             gens = models.generate_replies(engine, reqs)
             gen_s = time.time() - t0
             scored = list(pool.map(lambda x: x[0].score(renderer, x[1], x[2]), zip(active, reqs, gens)))
+            sent_back = Counter()
             for t, r, g, (attempt, answer) in zip(active, reqs, gens, scored):
                 t.record(attempt, answer, r, g)
+                if attempt["sent_back"]:
+                    sent_back[unrunnable_reason(attempt)] += 1
                 if t.done:
                     n_done[row_verdict(t.split, t.attempts)] += 1
                     on_done(t)
@@ -372,9 +375,27 @@ def advance(trajs, engine, on_done, log=lambda *_: None):
                 "longest": max(len(g.token_ids) for g in gens),
                 "at token cap": sum(g.finish_reason == "length" for g in gens),
                 "thinking closed": sum(bool(g.extra.get("forced_span")) for g in gens),
+                "sent back": sum(sent_back.values()),
             }
+            if sent_back:
+                stats["sent back"] = f"{sum(sent_back.values())} (" + ", ".join(f"{k} {n}" for k, n in sent_back.most_common()) + ")"
             log(f"    round {round_no} ({gen_s:.0f}s): " + ", ".join(f"{k} {v}" for k, v in stats.items())
                 + " | finished: " + ", ".join(f"{k} {n}" for k, n in sorted(n_done.items())))
+
+
+def unrunnable_reason(attempt):
+    """Why a reply was sent back, for the round log."""
+    if attempt["cut_off"]:
+        return "cut off"
+    if attempt["code"] is None:
+        return "no code"
+    if not attempt["defines_entry"]:
+        return "no function"
+    if not attempt["compiles"]:
+        return "does not compile"
+    if attempt["timed_out"]:
+        return "timed out"
+    return "other"
 
 
 def run_row(row, split, engine, profile=None, sample=0):

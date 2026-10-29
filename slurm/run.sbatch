@@ -36,6 +36,7 @@ export PYTHONHASHSEED=0
 export PYTHONUNBUFFERED=1
 export TOKENIZERS_PARALLELISM=false
 export VLLM_USE_FLASHINFER_SAMPLER=0  # FlashInfer's sampler needs nvcc, which the GPU nodes lack
+export TORCH_NCCL_ENABLE_MONITORING=0  # one GPU, no NCCL traffic: its heartbeat only logs a FileStore traceback every few minutes
 umask 002
 
 # The sandbox image is pulled on the first job that needs it. Apptainer needs a temp folder it can run programs from.
