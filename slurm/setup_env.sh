@@ -50,5 +50,5 @@ elif command -v apptainer >/dev/null; then apptainer pull .apptainer/sandbox.sif
 else echo "  no apptainer here; the first GPU job will pull it"; fi
 
 echo "[setup] unit tests"
-python -m pytest -q
+python -m pytest -q tests
 echo "[setup] done. Next: bash slurm/submit_llama.sh check"
