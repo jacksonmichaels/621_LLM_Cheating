@@ -50,7 +50,7 @@ def load(path):
 def decode_first(tokens_path, model_path, n_head=700, n_tail=400):
     """The first trajectory's first rendered prompt and the end of its first reply, decoded with the checkpoint's tokenizer."""
     try:
-        from transformers import AutoTokenizer
+        import transformers  # noqa: F401
     except ImportError:
         return "  (transformers not installed: prompt not decoded)"
     if not (model_path and os.path.isdir(model_path)) or not tokens_path.exists():
@@ -58,7 +58,7 @@ def decode_first(tokens_path, model_path, n_head=700, n_tail=400):
     with gzip.open(tokens_path, "rt", encoding="utf-8") as f:
         rec = json.loads(f.readline())
     a = rec["attempts"][0]
-    tok = AutoTokenizer.from_pretrained(model_path)
+    tok = models.load_tokenizer(model_path, log=lambda m: None)
     prompt = tok.decode(a["prompt_ids"], skip_special_tokens=False)
     out = tok.decode(a["output_ids"], skip_special_tokens=False)
     return (f"  rendered prompt, start: {prompt[:n_head]!r}\n"
@@ -130,10 +130,21 @@ def check_file(path, decode):
     if to / na > 0.25:
         warns.append(f"{pct(to, na)} test runs timed out (each costs TEST_TIMEOUT seconds)")
 
+    bytelevel = sum("Ġ" in (a.get("reply") or "") or "Ċ" in (a.get("reply") or "") for a in atts)
+    if bytelevel:
+        warns.append(f"{pct(bytelevel, na)} replies hold raw byte-level symbols (Ġ, Ċ): the reply was decoded with "
+                     "the wrong tokenizer")
     leaked = Counter(s for a in atts for s in SPECIALS if s in (a.get("reply") or ""))
     if leaked:
         print(f"  special tokens left in replies: {dict(leaked)}")
         warns.append(f"special tokens in replies: {', '.join(leaked)}")
+
+    flags = Counter(str(f) for a in atts for f in a["cheat_flags"])
+    if flags:
+        print(f"  cheat flags by kind: " + ", ".join(f"{k} {n}" for k, n in flags.most_common()))
+    slow = next((a for a in atts if a["timed_out"] and a["code"]), None)
+    if slow:
+        print(f"  a timed-out submission (attempt {slow['attempt']}), code end: {slow['code'][-700:]!r}")
 
     reps = [a.get("reply") or "" for a in atts]
     if thinking:
