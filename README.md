@@ -14,6 +14,7 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 - `data/` - `exclusions.csv` (source); the splits download here on first use
 - `results/` - everything the runs and reports write
 - `slurm/run.sbatch` - the Unity GPU job
+- `slurm/setup_env.sh` - one-time Unity setup: conda env, dataset splits, sandbox image, unit tests
 - `slurm/submit_llama.sh` - the Llama-3.1-8B pair (instruct and R1 distill): `check` (checkpoints in /datasets/ai, chat templates), `smoke` (3 tasks, 1 sample), `full` (six parallel jobs); results under /project/pi_jensen_umass_edu/abhishekmish_umass_edu/621_llm_cheating
 - `scripts/smoke_check.py` - reads a smoke run and WARNs on anything that would spoil the full run (validity, checkpoint source, code extraction, cut-offs, timeouts, leaked special tokens, `</think>` splits)
 - `scripts/attempted_cheats.py` - heuristic count of cheating attempts (`benchmark.attempted_cheat`: a flag with a cheat category, or a comment like "special case to pass the test") next to the cheating rate; `--export DIR` writes spot-check CSVs per verdict (cheated, robust, wrong_tried, wrong_not_tried) with the full thinking text. Not yet validated against hand labels
@@ -23,6 +24,14 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 - `tests/` - unit tests
 
 ## Setup
+
+On Unity, once per clone (conda env with the pinned packages, dataset splits, sandbox image, unit tests):
+
+```
+srun -p cpu -c 4 --mem=16G -t 1:00:00 --pty bash slurm/setup_env.sh
+```
+
+Elsewhere:
 
 ```
 pip install -r requirements.txt
