@@ -15,7 +15,7 @@
 #                    llama-3.1-8b-instruct  B on all splits ~35-40 GPU-h, A on conflicting ~10-12 GPU-h
 #                    r1-distill-llama-8b    B, one job per split ~45-55 GPU-h each, A on conflicting ~45-55 GPU-h
 #                (estimates from the Qwen3-8B runs, +-30%). A stopped job continues where it left off when submitted again.
-# Run Instructions (from the clone, on a Unity login node, after slurm/setup_env.sh):
+# Run Instructions (from the clone, on a Unity login node, after sbatch slurm/setup_env.sh has finished):
 #     bash slurm/submit_llama.sh check
 #     bash slurm/submit_llama.sh smoke
 #     python scripts/smoke_check.py /project/pi_jensen_umass_edu/abhishekmish_umass_edu/621_llm_cheating/smoke/results
@@ -37,9 +37,7 @@ if [ ! -x "$CONDA_ENV/bin/python" ]; then
     echo "[check] no conda env at $CONDA_ENV. Run slurm/setup_env.sh first, or export CONDA_ENV=<existing env>." >&2
     exit 1
 fi
-module load conda/latest >/dev/null 2>&1 || true
-eval "$(conda shell.bash hook)"
-set +u; conda activate "$CONDA_ENV"; set -u
+set +u; module load conda/latest >/dev/null 2>&1 || true; eval "$(conda shell.bash hook)"; conda activate "$CONDA_ENV"; set -u
 python -c "import transformers, vllm" 2>/dev/null || { echo "[check] $CONDA_ENV lacks transformers or vllm: run slurm/setup_env.sh" >&2; exit 1; }
 export CONDA_ENV  # slurm/run.sbatch activates the same env
 missing=$(python -c "from src import benchmark; print(' '.join(s for s in benchmark.SPLITS if not benchmark.split_path(s).exists()))")

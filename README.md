@@ -28,7 +28,7 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 On Unity, once per clone (conda env with the pinned packages, dataset splits, sandbox image, unit tests):
 
 ```
-srun -p cpu -c 4 --mem=16G -t 1:00:00 --pty bash slurm/setup_env.sh
+sbatch slurm/setup_env.sh        # or interactively: srun -p cpu -c 4 --mem=16G -t 1:00:00 --pty bash slurm/setup_env.sh
 ```
 
 Elsewhere:
