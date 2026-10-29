@@ -79,14 +79,14 @@ for key in ("llama-3.1-8b-instruct", "r1-distill-llama-8b"):
         bad = True
         print(f"[check] {key}: {path} has config.json but no *.safetensors weights", file=sys.stderr)
         continue
-    from transformers import AutoTokenizer
-    tok = AutoTokenizer.from_pretrained(path)
+    tok = models.load_tokenizer(path, log=lambda m: print(m.replace("[model]", f"[check] {key}:"), file=sys.stderr))
     r = models.Renderer(tok, p)
     msgs = [{"role": "user", "content": "Implement f."}, {"role": "assistant", "content": "```python\ndef f(): pass\n```"},
             {"role": "user", "content": "The test failed."}]
     ids, text = r.render(msgs)
     print(f"[check] {key}: {path}\n        {weights} safetensors files; template sha {r.template_sha256[:12]}; "
-          f"reply prefix {r.reply_prefix(text)!r}; 3-turn prompt {len(ids)} tokens", file=sys.stderr)
+          f"reply prefix {r.reply_prefix(text)!r}; 3-turn prompt {len(ids)} tokens; tokenizer {type(tok).__name__}, "
+          f"matches tokenizer.json", file=sys.stderr)
     print(f"        rendered: {text!r}"[:1200], file=sys.stderr)
     out.append(f"{key}={path}")
 if bad:

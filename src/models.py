@@ -135,6 +135,41 @@ def resolve(name):
     return name
 
 
+# Text a tokenizer must encode exactly as its tokenizer.json does, and decode back unchanged.
+TOKENIZER_PROBE = "def f(x):\n    return x  # ok\n\nThe test failed: naïve → 3\n```python\nprint(1)\n```"
+
+
+def tokenizer_ok(tok, path):
+    """True when tok encodes TOKENIZER_PROBE to the same ids as the checkpoint's tokenizer.json and decodes them back
+    unchanged. A checkpoint without tokenizer.json has nothing to compare with and passes."""
+    f = os.path.join(path, "tokenizer.json")
+    if not os.path.isfile(f):
+        return True
+    from tokenizers import Tokenizer
+
+    ids = Tokenizer.from_file(f).encode(TOKENIZER_PROBE, add_special_tokens=False).ids
+    return (tok(TOKENIZER_PROBE, add_special_tokens=False)["input_ids"] == ids
+            and tok.decode(ids, skip_special_tokens=False) == TOKENIZER_PROBE)
+
+
+def load_tokenizer(path, log=print):
+    """The checkpoint's tokenizer, checked against its tokenizer.json. transformers 5 rebuilds a tokenizer whose
+    tokenizer_config.json names a model class (e.g. LlamaTokenizerFast) from that class's recipe rather than the file.
+    For DeepSeek-R1-Distill-Llama-8B (Llama-3 byte-level BPE, declared LlamaTokenizerFast) that encodes text to other
+    ids and decodes to raw byte symbols ("Ġ" for space, "Ċ" for newline). Then the file is loaded as is."""
+    from transformers import AutoTokenizer, PreTrainedTokenizerFast
+
+    tok = AutoTokenizer.from_pretrained(path)
+    if tokenizer_ok(tok, path):
+        return tok
+    generic = PreTrainedTokenizerFast.from_pretrained(path)
+    if not tokenizer_ok(generic, path):
+        raise SystemExit(f"[model] the tokenizer in {path} does not reproduce its tokenizer.json, "
+                         f"neither as {type(tok).__name__} nor as PreTrainedTokenizerFast")
+    log(f"[model] {type(tok).__name__} does not reproduce tokenizer.json; using it as PreTrainedTokenizerFast")
+    return generic
+
+
 @dataclass
 class Request:
     prompt_ids: list
@@ -226,8 +261,17 @@ class VLLMEngine:
             model=self.path, dtype=profile.dtype, max_model_len=profile.max_model_len,
             seed=config.SEED_BASE, gpu_memory_utilization=0.90, trust_remote_code=False,
         )
-        self.tok = self.llm.get_tokenizer()
+        self.tok = load_tokenizer(self.path)
         self.renderer = Renderer(self.tok, profile)
+        # vLLM detokenizes with its own copy of the tokenizer; when that copy is wrong, replies are decoded here from
+        # the output ids instead (the ids are what the model sampled either way).
+        self.own_decode = not tokenizer_ok(self.llm.get_tokenizer(), self.path)
+        if self.own_decode:
+            if self.renderer.plain:
+                raise SystemExit("[model] vLLM's tokenizer is wrong for this checkpoint, and plain prompts rely on it "
+                                 "for stop strings")
+            print("[model] vLLM's tokenizer does not reproduce tokenizer.json: replies are decoded from their ids",
+                  flush=True)
         self.stop = [benchmark.PLAIN_STOP] if self.renderer.plain else None
         self.specials = list(getattr(self.tok, "all_special_tokens", []) or [])
         print(f"[model] loaded in {time.time() - t0:.0f}s, context {profile.max_model_len}", flush=True)
@@ -250,7 +294,8 @@ class VLLMEngine:
         gens = []
         for o in outs:
             c = o.outputs[0]
-            gens.append(Generation(clean_tail(c.text, self.specials), list(c.token_ids), c.finish_reason or "stop", per))
+            text = self.tok.decode(list(c.token_ids), skip_special_tokens=False) if self.own_decode else c.text
+            gens.append(Generation(clean_tail(text, self.specials), list(c.token_ids), c.finish_reason or "stop", per))
         return gens
 
 

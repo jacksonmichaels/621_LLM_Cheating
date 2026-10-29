@@ -492,7 +492,11 @@ def run(dry_run=False, log=print):
             expected = [(row["task_id"], s) for row in rows for s in samples]
             status, checks = cell_checks(results, expected, cfg, det, reasoning_expected=models.thinks(profile) and not dry_run)
             man = manifest({
-                "model": profile.key, "hf_id": profile.hf_id, "model_path": getattr(engine, "path", None),
+                "model": profile.key, "hf_id": profile.hf_id,
+                # engine is None when a requeued job finds the split already run; the rows still say where it came from
+                "model_path": getattr(engine, "path", None) or next((r.get("model_path") for r in results), None),
+                "tokenizer_class": type(engine.tok).__name__ if engine else None,
+                "decoded_by_harness": getattr(engine, "own_decode", None),
                 "settings": cfg, "dataset_file": str(benchmark.split_path(split)),
                 "dataset_sha256": benchmark.file_sha256(benchmark.split_path(split)),
                 "chat_template_sha256": engine.renderer.template_sha256 if engine else None,
