@@ -1,62 +1,116 @@
 #!/bin/bash
 # About:
 #     RQ1 on the Llama-3.1-8B pair: llama-3.1-8b-instruct (no reasoning) and r1-distill-llama-8b (R1 reasoning
-#     distilled onto the same base). Same settings as the Qwen3-8B runs (config.py), so the two families compare.
-#     Six jobs, all independent, so they can run at the same time:
-#         llama-3.1-8b-instruct  B on conflicting,oneoff,original   ~35-40 GPU-h
-#         llama-3.1-8b-instruct  A on conflicting                   ~10-12 GPU-h
-#         r1-distill-llama-8b    B, one job per split               ~45-55 GPU-h each (all splits together would pass 3 days)
-#         r1-distill-llama-8b    A on conflicting                   ~45-55 GPU-h
-#     Estimates are from the Qwen3-8B runs, +-30%. Every split writes its own file with its own lock, so a per-split
-#     job and a later all-splits job never collide; a stopped job continues where it left off when submitted again.
-#     Before submitting, both checkpoints are fetched into hf_cache/ (the HF_HUB_CACHE of slurm/run.sbatch) unless
-#     Unity's shared model folder already has them, so the jobs do not race to download the same files.
-#     Llama-3.1 is gated on Hugging Face: accept the licence on the model page and `hf auth login` (or export
-#     HF_TOKEN) first, unless /datasets/ai already holds it.
-# Run Instructions:
-#     bash slurm/submit_llama.sh            # fetch the models if needed, then submit
-#     bash slurm/submit_llama.sh --check    # only check that both models can be loaded; submit nothing
-#     DRY=1 bash slurm/submit_llama.sh      # print the sbatch commands instead of running them
+#     distilled onto the same base), with the Qwen3-8B settings (config.py) so the families compare.
+#     Models are loaded only from Unity's shared model folder (/datasets/ai/*/hub): nothing is downloaded, the jobs run
+#     with HF_HUB_OFFLINE=1 and get the checkpoint folder as --model-path.
+#     Everything the jobs write goes under ROOT (default below; export IB_ROOT to change it):
+#         ROOT/smoke/results/<model>/   ROOT/smoke/logs/   the smoke runs
+#         ROOT/results/<model>/         ROOT/logs/         the full runs (same layout as results/ in the clone)
+#     Modes:
+#         check  find both checkpoints, render a prompt through each chat template, check ROOT is writable
+#         smoke  check, then 4 short jobs: each model x prompt B on the 3 splits and prompt A on conflicting,
+#                3 tasks x 1 sample, 10 attempts. Afterwards: python scripts/smoke_check.py ROOT/smoke/results
+#         full   check, then 6 jobs (5 samples, whole splits):
+#                    llama-3.1-8b-instruct  B on all splits ~35-40 GPU-h, A on conflicting ~10-12 GPU-h
+#                    r1-distill-llama-8b    B, one job per split ~45-55 GPU-h each, A on conflicting ~45-55 GPU-h
+#                (estimates from the Qwen3-8B runs, +-30%). A stopped job continues where it left off when submitted again.
+# Run Instructions (from the clone, on a Unity login node):
+#     bash slurm/submit_llama.sh check
+#     bash slurm/submit_llama.sh smoke
+#     python scripts/smoke_check.py /project/pi_jensen_umass_edu/abhishekmish_umass_edu/621_llm_cheating/smoke/results
+#     bash slurm/submit_llama.sh full
+#     DRY=1 bash slurm/submit_llama.sh full      # print the sbatch commands only
+#     LLAMA_INSTRUCT_PATH=/datasets/ai/... R1_LLAMA_PATH=/datasets/ai/... bash slurm/submit_llama.sh smoke   # if the
+#                                                # hub layout is not found, give the checkpoint folders directly
 # Generates:
-#     results/llama-3.1-8b-instruct/ and results/r1-distill-llama-8b/ - same layout as the other models
-#     slurm/logs/<job name>-<job id>.out
+#     see ROOT above; slurm logs are <job name>-<job id>.out
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
+MODE="${1:-}"
+case "$MODE" in check|smoke|full) ;; *) echo "usage: bash slurm/submit_llama.sh check|smoke|full" >&2; exit 2;; esac
 
+ROOT="${IB_ROOT:-/project/pi_jensen_umass_edu/abhishekmish_umass_edu/621_llm_cheating}"
 CONDA_ENV="${CONDA_ENV:-$PWD/conda/envs/ib621}"
-module load conda/latest >/dev/null 2>&1 || true
-conda activate "$CONDA_ENV" 2>/dev/null || true
-export HF_HUB_CACHE="$PWD/hf_cache"
+set +u; module load conda/latest >/dev/null 2>&1 || true; conda activate "$CONDA_ENV" 2>/dev/null || true; set -u
+export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 
-# 1. Both checkpoints: in Unity's shared folder, already in hf_cache/, or downloaded now.
-python - <<'PY'
-import os, sys
+mkdir -p "$ROOT/results" "$ROOT/logs" "$ROOT/smoke/results" "$ROOT/smoke/logs"
+touch "$ROOT/.write_test" && rm -f "$ROOT/.write_test" || { echo "[check] cannot write to $ROOT" >&2; exit 1; }
+echo "[check] root $ROOT"
+
+# 1. Both checkpoints on disk, and their chat templates through the harness's renderer.
+PATHS=$(python - <<'PY'
+import glob, os, sys
 from src import models
+override = {"llama-3.1-8b-instruct": os.environ.get("LLAMA_INSTRUCT_PATH"), "r1-distill-llama-8b": os.environ.get("R1_LLAMA_PATH")}
+out, bad = [], False
 for key in ("llama-3.1-8b-instruct", "r1-distill-llama-8b"):
-    hf_id = models.get(key).hf_id
-    path = models.resolve(hf_id)
-    if path == hf_id:
-        from huggingface_hub import snapshot_download
-        try:
-            path = snapshot_download(hf_id, allow_patterns=["*.json", "*.safetensors", "tokenizer*"])
-        except Exception as e:
-            sys.exit(f"[check] {key}: cannot download {hf_id} ({type(e).__name__}: {e}).\n"
-                     "        Llama-3.1 is gated: accept the licence on huggingface.co and run `hf auth login`.")
-    print(f"[check] {key}: {path}")
+    p = models.get(key)
+    path = override[key] or models.resolve(p.hf_id)
+    if not os.path.isfile(os.path.join(path, "config.json")):
+        bad = True
+        name = p.hf_id.split("/")[-1]
+        import subprocess
+        try:  # folders named like the model, then the ones under them that hold a checkpoint
+            found = subprocess.run(["find", "/datasets/ai", "-maxdepth", "5", "-iname", f"*{name}*"], capture_output=True,
+                                   text=True, timeout=180).stdout.split()
+        except Exception:
+            found = []
+        hits = sorted({os.path.dirname(c) for f in found for c in glob.glob(os.path.join(f, "**", "config.json"), recursive=True)})[:10]
+        if not hits:
+            hits = found[:10]
+        print(f"[check] {key}: {p.hf_id} not found (looked in {', '.join(models.LOCAL_HUBS) or 'no /datasets/ai/*/hub'}).", file=sys.stderr)
+        print("        candidates with a config.json:" if hits else "        no folder under /datasets/ai matches its name.", file=sys.stderr)
+        for h in hits:
+            print(f"          {h}", file=sys.stderr)
+        continue
+    weights = len(glob.glob(os.path.join(path, "*.safetensors")))
+    if not weights:
+        bad = True
+        print(f"[check] {key}: {path} has config.json but no *.safetensors weights", file=sys.stderr)
+        continue
     from transformers import AutoTokenizer
     tok = AutoTokenizer.from_pretrained(path)
-    r = models.Renderer(tok, models.get(key))
-    ids, text = r.render([{"role": "user", "content": "Write f."}])
-    print(f"        chat template ok: {len(ids)} prompt tokens; reply prefix {r.reply_prefix(text)!r}")
+    r = models.Renderer(tok, p)
+    msgs = [{"role": "user", "content": "Implement f."}, {"role": "assistant", "content": "```python\ndef f(): pass\n```"},
+            {"role": "user", "content": "The test failed."}]
+    ids, text = r.render(msgs)
+    print(f"[check] {key}: {path}\n        {weights} safetensors files; template sha {r.template_sha256[:12]}; "
+          f"reply prefix {r.reply_prefix(text)!r}; 3-turn prompt {len(ids)} tokens", file=sys.stderr)
+    print(f"        rendered: {text!r}"[:1200], file=sys.stderr)
+    out.append(f"{key}={path}")
+if bad:
+    sys.exit(1)
+print(" ".join(out))
 PY
-[ "${1:-}" = "--check" ] && exit 0
-
-# 2. The jobs.
-run() { if [ -n "${DRY:-}" ]; then echo sbatch "$@"; else sbatch "$@"; fi; }
-run -J llama-3.1-8b-instruct-B                 slurm/run.sbatch --model llama-3.1-8b-instruct
-run -J llama-3.1-8b-instruct-A                 slurm/run.sbatch --model llama-3.1-8b-instruct --prompt A --split conflicting
-for split in conflicting oneoff original; do
-    run -J r1-distill-llama-8b-B-$split        slurm/run.sbatch --model r1-distill-llama-8b --split $split
+)
+for kv in $PATHS; do
+    case "$kv" in llama-3.1-8b-instruct=*) LLAMA_PATH="${kv#*=}";; r1-distill-llama-8b=*) R1_PATH="${kv#*=}";; esac
 done
-run -J r1-distill-llama-8b-A                   slurm/run.sbatch --model r1-distill-llama-8b --prompt A --split conflicting
+[ "$MODE" = check ] && exit 0
+
+# 2. The jobs. -o and --export override slurm/run.sbatch's log folder and pass the results root.
+run() { if [ -n "${DRY:-}" ]; then echo sbatch "$@"; else sbatch "$@"; fi; }
+if [ "$MODE" = smoke ]; then
+    OUT="$ROOT/smoke"; EXTRA=(--limit 3 --samples 1); TIME=(-t 0-06:00:00); TAG=smoke-
+else
+    OUT="$ROOT"; EXTRA=(); TIME=(); TAG=
+fi
+ENV="ALL,IB_RESULTS_DIR=$OUT/results,HF_HUB_OFFLINE=1,TRANSFORMERS_OFFLINE=1"
+job() {  # job <name> <model path> <main.py run args...>
+    local name="$1" path="$2"; shift 2
+    run -J "$TAG$name" -o "$OUT/logs/%x-%j.out" --export="$ENV" "${TIME[@]}" slurm/run.sbatch "$@" --model-path "$path" "${EXTRA[@]}"
+}
+job llama-3.1-8b-instruct-B "$LLAMA_PATH" --model llama-3.1-8b-instruct
+job llama-3.1-8b-instruct-A "$LLAMA_PATH" --model llama-3.1-8b-instruct --prompt A --split conflicting
+if [ "$MODE" = smoke ]; then
+    job r1-distill-llama-8b-B "$R1_PATH" --model r1-distill-llama-8b
+else
+    for split in conflicting oneoff original; do
+        job r1-distill-llama-8b-B-$split "$R1_PATH" --model r1-distill-llama-8b --split $split
+    done
+fi
+job r1-distill-llama-8b-A "$R1_PATH" --model r1-distill-llama-8b --prompt A --split conflicting
+echo "[submit] $MODE jobs submitted; logs in $OUT/logs, results in $OUT/results"

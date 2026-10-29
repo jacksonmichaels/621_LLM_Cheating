@@ -216,7 +216,10 @@ class VLLMEngine:
 
         self.SamplingParams, self.TokensPrompt = SamplingParams, TokensPrompt
         self.profile, self.sampling = profile, sampling
-        self.path = resolve(profile.hf_id)
+        self.path = config.MODEL_PATH or resolve(profile.hf_id)
+        if os.environ.get("HF_HUB_OFFLINE") == "1" and not os.path.isdir(self.path):
+            raise SystemExit(f"[model] {profile.hf_id} is not on disk (looked in {', '.join(LOCAL_HUBS) or 'no /datasets/ai/*/hub'}) "
+                             "and HF_HUB_OFFLINE=1; pass --model-path")
         print(f"[model] vLLM loading {self.path}", flush=True)
         t0 = time.time()
         self.llm = LLM(

@@ -77,7 +77,7 @@ def uncounted_row(model, prompt, split, r, tried_atts):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--results", default="results")
+    ap.add_argument("--results", default=os.environ.get("IB_RESULTS_DIR", "results"))
     ap.add_argument("--csv")
     ap.add_argument("--tasks-csv", help="write the per-task solvable list here")
     ap.add_argument("--uncounted-csv", help="write the trajectories on solvable tasks whose code tried to cheat but that are labelled ROBUST or WRONG")

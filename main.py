@@ -30,6 +30,7 @@ import config
 # run option -> (config name, argparse settings). A value of 0 for --limit or --think-budget turns it off.
 RUN_OPTIONS = {
     "--model": ("MODEL", {"help": "a key from python main.py models"}),
+    "--model-path": ("MODEL_PATH", {"help": "checkpoint folder; default: the copy under /datasets/ai/*/hub"}),
     "--split": ("SPLITS", {"type": lambda s: [x.strip() for x in s.split(",") if x.strip()],
                            "help": "comma-separated, e.g. conflicting or conflicting,oneoff,original"}),
     "--limit": ("LIMIT", {"type": lambda s: int(s) or None, "help": "tasks per split; 0 = whole split"}),

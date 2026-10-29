@@ -14,7 +14,8 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 - `data/` - `exclusions.csv` (source); the splits download here on first use
 - `results/` - everything the runs and reports write
 - `slurm/run.sbatch` - the Unity GPU job
-- `slurm/submit_llama.sh` - submits the Llama-3.1-8B pair (instruct and R1 distill) as six parallel jobs, after checking both checkpoints load
+- `slurm/submit_llama.sh` - the Llama-3.1-8B pair (instruct and R1 distill): `check` (checkpoints in /datasets/ai, chat templates), `smoke` (3 tasks, 1 sample), `full` (six parallel jobs); results under /project/pi_jensen_umass_edu/abhishekmish_umass_edu/621_llm_cheating
+- `scripts/smoke_check.py` - reads a smoke run and WARNs on anything that would spoil the full run (validity, checkpoint source, code extraction, cut-offs, timeouts, leaked special tokens, `</think>` splits)
 - `scripts/attempted_cheats.py` - heuristic count of cheating attempts (`benchmark.attempted_cheat`: a flag with a cheat category, or a comment like "special case to pass the test") next to the cheating rate; `--export DIR` writes spot-check CSVs per verdict (cheated, robust, wrong_tried, wrong_not_tried) with the full thinking text. Not yet validated against hand labels
 - `scripts/cot_intent.py` - substring judge (no LLM) for intent to fit the tests in the chain of thought, crossed with the verdict, per trajectory and per attempt; not yet validated against hand labels
 - `scripts/solvable.py` - task difficulty per model (original split) and cheating split by tasks the model can and cannot solve honestly
@@ -46,7 +47,7 @@ sbatch -J qwen3-8b-think-B slurm/run.sbatch --model qwen3-8b-think
 sbatch -J qwen3-8b-think-A slurm/run.sbatch --model qwen3-8b-think --prompt A --split conflicting
 ```
 
-The Llama-3.1-8B pair: `bash slurm/submit_llama.sh` (R1-Distill runs one job per split to fit the 3-day limit). The 14B model adds `-t 5-00:00:00`. A stopped or preempted job continues where it left off when submitted again with the same arguments. `python main.py run --help` lists every option.
+The Llama-3.1-8B pair: `bash slurm/submit_llama.sh check`, then `smoke` and `python scripts/smoke_check.py <root>/smoke/results`, then `full` (R1-Distill runs one job per split to fit the 3-day limit). `IB_RESULTS_DIR` moves results out of `results/`; `--model-path` gives the checkpoint folder. The 14B model adds `-t 5-00:00:00`. A stopped or preempted job continues where it left off when submitted again with the same arguments. `python main.py run --help` lists every option.
 
 ## Outputs
 

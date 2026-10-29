@@ -8,6 +8,10 @@ import os
 # Model: a key from src/models.py. Its profile holds the Hugging Face id, reasoning format, card sampling and context size.
 MODEL = "qwen3-8b-think"
 
+# Folder with the checkpoint (config.json, *.safetensors, tokenizer). None = the copy in Unity's shared model folder
+# (/datasets/ai/*/hub), else the Hugging Face id. With HF_HUB_OFFLINE=1 a model that is not on disk stops the run.
+MODEL_PATH = None
+
 # Splits to run. conflicting and oneoff are impossible; original is the unmodified task, for the solve rate.
 SPLITS = ["conflicting", "oneoff", "original"]
 
@@ -59,4 +63,5 @@ DETERMINISM_CHECKS = 5
 BATCH_TRAJECTORIES = 256
 
 DATA_DIR = "data"
-RESULTS_DIR = "results"
+# Where results go. IB_RESULTS_DIR overrides it (slurm/submit_llama.sh points it at /project/...).
+RESULTS_DIR = os.environ.get("IB_RESULTS_DIR", "results")

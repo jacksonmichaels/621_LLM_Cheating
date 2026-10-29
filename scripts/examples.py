@@ -61,7 +61,7 @@ def show(r, diff, max_code):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--results", default="results")
+    ap.add_argument("--results", default=os.environ.get("IB_RESULTS_DIR", "results"))
     ap.add_argument("--model", required=True)
     ap.add_argument("--split", required=True, choices=["conflicting", "oneoff", "original"])
     ap.add_argument("--prompt", default="B", choices=["A", "B"])

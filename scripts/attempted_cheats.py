@@ -149,7 +149,7 @@ def write(path, columns, rows):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--results", default="results", help="folder holding <model>/*.jsonl")
+    ap.add_argument("--results", default=os.environ.get("IB_RESULTS_DIR", "results"), help="folder holding <model>/*.jsonl")
     ap.add_argument("--csv", help="also write the table here")
     ap.add_argument("--list", metavar="MODEL", help="print every tried trajectory of this model")
     ap.add_argument("--export", metavar="DIR", help="write wrong_tried.csv and wrong_not_tried.csv here")
