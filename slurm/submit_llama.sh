@@ -112,7 +112,7 @@ ENV="ALL,IB_RESULTS_DIR=$OUT/results,HF_HUB_OFFLINE=1,TRANSFORMERS_OFFLINE=1"
 # Neither is a stored setting, so results stay comparable with the 8-CPU Qwen runs.
 RES=(-c "${IB_CPUS:-16}" --mem="${IB_MEM:-96G}")  # IB_CPUS / IB_MEM override (e.g. when a partition caps CPUs or memory per GPU)
 # Non-preemptible partitions only (see slurm/run.sbatch). IB_PARTITION overrides; a *preempt* one is refused.
-PARTITION="${IB_PARTITION:-gpu,gpu-highvram}"
+PARTITION="${IB_PARTITION:-gpu-highvram}"
 case "$PARTITION" in *preempt*) echo "[submit] refusing preemptible partition $PARTITION" >&2; exit 1;; esac
 RES+=(-p "$PARTITION")
 job() {  # job <name> <model path> <main.py run args...>

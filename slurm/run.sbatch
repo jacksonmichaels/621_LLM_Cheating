@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH -J ib621
-#SBATCH -p gpu,gpu-highvram
+#SBATCH -p gpu-highvram
 #SBATCH -t 3-00:00:00
 #SBATCH --gpus=1
 #SBATCH --constraint=a100-80g
@@ -14,7 +14,9 @@
 #     The job's exit status is main.py's, so a split whose validity check FAILs shows up as a failed job.
 #     A preempted job requeues itself; a job that runs out of time continues where it stopped when submitted again.
 #     sbatch options on the command line (-J, -t) override the defaults above; -t can go up to 5-00:00:00.
-#     Partitions: gpu and gpu-highvram, Unity's non-preemptible GPU partitions (5-day limit). Not the *-preempt ones: a
+#     Partition: gpu-highvram, non-preemptible (5-day limit), the one holding Unity's A100-80GB nodes (gpu022-024: 8 GPUs,
+#     112 CPUs; uri-gpu001/002: 4 GPUs, 64 CPUs). gpu has no A100s, and listing it made jobs BadConstraints with
+#     --constraint=a100-80g. Not the *-preempt ones: a
 #     preempted job loses its /tmp, so the sandbox's test runs fail mid-round before Slurm cancels the job.
 # Run Instructions:
 #     sbatch -J qwen3-8b-think-B slurm/run.sbatch --model qwen3-8b-think
