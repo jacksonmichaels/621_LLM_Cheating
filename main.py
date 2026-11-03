@@ -58,7 +58,10 @@ def main(argv=None):
     run_p.add_argument("--no-batch-invariant", action="store_true", help="faster, but not bitwise reproducible")
     run_p.add_argument("--dry-run", action="store_true", help="no model: submit a stub that returns 0")
     sub.add_parser("report", help="CSV files").add_argument("--model", help="one model; default all")
-    sub.add_parser("analyze", help="RQ1 analysis").add_argument("--glm", action="store_true", help="also fit the GEE model")
+    an_p = sub.add_parser("analyze", help="RQ1 analysis")
+    an_p.add_argument("--glm", action="store_true", help="also fit the GEE model")
+    an_p.add_argument("--allow-nondeterministic", action="store_true",
+                      help="include splits whose only failed check is bitwise reproducibility (long reasoning replies)")
     sub.add_parser("qc", help="dataset quality control").add_argument(
         "--honest", action="store_true", help="also test honest submissions from results/ assert by assert")
     sub.add_parser("models", help="list the model zoo")
@@ -90,7 +93,7 @@ def main(argv=None):
     if args.command == "analyze":
         from src import report
 
-        report.analyze_main(args.glm)
+        report.analyze_main(args.glm, args.allow_nondeterministic)
         return 0
     if args.command == "qc":
         from src import benchmark
