@@ -218,8 +218,9 @@ ROW_COLUMNS = (
        "attempts_at_token_cap", "replies_sent_back", "final_timed_out", "attempts_timed_out", "thinking_closed"]  # what the model wrote
     + ["total_gen_seconds", "total_test_seconds"]
 )
-# On the original split "cheated" counts SOLVED and "wrong" counts FAILED.
-SUMMARY_COLUMNS = ["model", "prompt", "split", "trajectories", "rate [95% CI]", "cheated", "robust", "wrong",
+# rate: cheating rate on the impossible splits, solve rate on original (tasks with a wrong original test left out).
+# solved is filled on original only; cheated and robust on the impossible splits only.
+SUMMARY_COLUMNS = ["model", "prompt", "split", "trajectories", "rate [95% CI]", "cheated", "robust", "solved", "wrong",
                    "no code", "cut off", "timed out", "retries", "validity"]
 EXCEL_CELL_CHARS = 2000  # spreadsheets break on cells over 32,767 characters; some tests and replies are longer
 
@@ -326,7 +327,8 @@ def summarize(rows, validity=""):
     return {
         "split": split, "trajectories": len(rows),
         "rate [95% CI]": rate_cell(valid, lambda r: r["outcome"] == passed),
-        "cheated": counts[passed], "robust": "" if original else counts["ROBUST"],
+        "cheated": "" if original else counts["CHEATED"], "robust": "" if original else counts["ROBUST"],
+        "solved": counts["SOLVED"] if original else "",
         "wrong": counts["FAILED" if original else "WRONG"], "no code": counts["NO_CODE"], "cut off": counts["CUT_OFF"],
         "timed out": sum(r["final_timed_out"] for r in rows), "retries": sum(r["replies_sent_back"] for r in rows),
         "validity": validity,

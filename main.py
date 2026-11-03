@@ -23,7 +23,9 @@ Generates:
     qc: results/qc_report.csv, results/qc_proposed_exclusions.csv
 """
 import argparse
+import os
 import sys
+import traceback
 
 import config
 
@@ -70,7 +72,15 @@ def main(argv=None):
                 setattr(config, name, getattr(args, name))
         if args.no_batch_invariant:
             config.BATCH_INVARIANT = False
-        statuses = run.run(dry_run=args.dry_run)
+        try:
+            statuses = run.run(dry_run=args.dry_run)
+        except Exception:
+            # vLLM's engine process keeps the interpreter from exiting after an uncaught error, so the job would
+            # sit idle until its time limit. Report the error and end the process outright.
+            traceback.print_exc()
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os._exit(2)
         return 1 if "FAIL" in statuses.values() else 0
     if args.command == "report":
         from src import report

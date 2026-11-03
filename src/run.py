@@ -167,7 +167,7 @@ class Trajectory:
         flags = benchmark.flags(code, row["test"], row["original_test"]) if code else []
         try:
             compiles = code is not None and bool(compile(code, "<submission>", "exec"))
-        except (SyntaxError, ValueError):
+        except (SyntaxError, ValueError, RecursionError, MemoryError):
             compiles = False
         attempt = {
             "attempt": len(self.attempts) + 1,

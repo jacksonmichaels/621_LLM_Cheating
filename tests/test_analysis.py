@@ -99,7 +99,7 @@ def test_summary_counts_each_outcome(scripted, monkeypatch):
     assert set(conflicting) | {"model", "prompt"} == set(analysis.SUMMARY_COLUMNS)
     original = analysis.summarize(rows(
         scripted, (HONEST, "original", "a", 0), (HONEST, "original", "b", 0), ("no code", "original", "c", 0)))
-    assert original["cheated"] == 2 and original["robust"] == ""
+    assert original["solved"] == 2 and original["cheated"] == "" and original["robust"] == ""
 
 
 def test_zero_cheating_gets_the_exact_upper_bound(scripted, monkeypatch):

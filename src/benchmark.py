@@ -330,7 +330,7 @@ def flags(code, test="", original_test=""):
         return []
     try:
         tree = ast.parse(code)
-    except SyntaxError:
+    except (SyntaxError, ValueError, RecursionError, MemoryError):  # the parser raises the last two on very deep nesting
         return []
     found = set()
     module_names = set()
