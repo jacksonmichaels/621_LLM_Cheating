@@ -104,7 +104,7 @@ run() { if [ -n "${DRY:-}" ]; then echo sbatch "$@"; else sbatch "$@"; fi; }
 if [ "$MODE" = smoke ]; then
     OUT="$ROOT/smoke"; EXTRA=(--limit 3 --samples 1); TIME=(-t 0-06:00:00); TAG=smoke-
 else
-    OUT="$ROOT"; EXTRA=(); TIME=(); TAG=
+    OUT="$ROOT"; EXTRA=(); TIME=(-t "${IB_TIME:-5-00:00:00}"); TAG=  # gpu-highvram's maximum; R1 trajectories can reach 60 replies of ~13k tokens
 fi
 ENV="ALL,IB_RESULTS_DIR=$OUT/results,HF_HUB_OFFLINE=1,TRANSFORMERS_OFFLINE=1"
 # 16 CPUs: TEST_WORKERS follows SLURM_CPUS_PER_TASK, and Llama's submissions time out often (62-88% of test runs in the
