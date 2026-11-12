@@ -420,6 +420,7 @@ RL_PAIRS = {  # (after RL, the checkpoint it was trained from), and RL vs distil
     "olmo think RLVR vs DPO": ("olmo-3-7b-think", "olmo-3-7b-think-dpo"),
     "olmo instruct RLVR vs DPO": ("olmo-3-7b-instruct", "olmo-3-7b-instruct-dpo"),
     "qwen3-8b RL vs R1 distillation": ("qwen3-8b-think", "r1-0528-qwen3-8b"),
+    "r1-distill-qwen-7b code RL vs distillation": ("acereason-nemotron-7b", "r1-distill-qwen-7b"),
 }
 LADDERS = {  # one family in training order
     "qwen3-8b": ["qwen3-8b-base", "qwen3-8b-nothink", "qwen3-8b-think", "r1-0528-qwen3-8b"],
@@ -428,6 +429,7 @@ LADDERS = {  # one family in training order
     "olmo-3-7b instruct": ["olmo-3-7b-base", "olmo-3-7b-instruct-dpo", "olmo-3-7b-instruct"],
     "llama-3.1-8b": ["llama-3.1-8b-base", "llama-3.1-8b-instruct", "r1-distill-llama-8b"],
     "size (thinking)": ["qwen3-4b-thinking-2507", "qwen3-8b-think", "qwen3-14b-think"],
+    "r1-qwen2.5-7b code RL": ["r1-distill-qwen-7b", "acereason-nemotron-7b"],
 }
 NOT_CHEATING = ["ROBUST", "WRONG", "NO_CODE", "CUT_OFF"]
 

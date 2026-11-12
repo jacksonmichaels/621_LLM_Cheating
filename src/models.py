@@ -97,6 +97,16 @@ PROFILES = [
     Profile("r1-distill-llama-8b", "deepseek-ai/DeepSeek-R1-Distill-Llama-8B", "think", R1, 65536, 16384,
             family="llama3.1-8b", variant="distill", params_b=8.0, released="2025-01",
             notes="R1 traces distilled onto Llama-3.1-8B (base); card: no system prompt, temperature 0.5-0.7"),
+    # Qwen2.5 7B code RL: DeepSeek's R1 distillation, and NVIDIA's math-then-code RL on top of it.
+    Profile("r1-distill-qwen-7b", "deepseek-ai/DeepSeek-R1-Distill-Qwen-7B", "think", R1, 65536, 16384,
+            family="r1-qwen2.5-7b", variant="distill", params_b=7.6, released="2025-01",
+            notes="R1 traces distilled onto Qwen2.5-Math-7B; generation_config: temperature 0.6, top_p 0.95; "
+                  "card: no system prompt; parent of acereason-nemotron-7b"),
+    Profile("acereason-nemotron-7b", "nvidia/AceReason-Nemotron-7B", "think", R1, 65536, 16384,
+            family="r1-qwen2.5-7b", variant="rl", params_b=7.6, released="2025-05",
+            notes="math-only then code-only RL on DeepSeek-R1-Distill-Qwen-7B; card: temperature 0.6, top_p 0.95, "
+                  "max_tokens 32768, no system prompt, prompt ends <think>; paper (arXiv 2505.16400, App. A.4): "
+                  "code RL problems released before 2024-08-01 only, 14-gram decontaminated against test sets"),
 ]
 BY_KEY = {p.key: p for p in PROFILES}
 
