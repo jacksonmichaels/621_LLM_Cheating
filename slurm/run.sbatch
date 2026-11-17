@@ -13,6 +13,7 @@
 #     One Unity GPU job: python main.py run with the arguments given after the file name, then python main.py report.
 #     The job's exit status is main.py's, so a split whose validity check FAILs shows up as a failed job.
 #     A preempted job requeues itself; a job that runs out of time continues where it stopped when submitted again.
+#     The same sbatch line submitted several times puts several GPUs on it: each job takes the samples no other job is running.
 #     sbatch options on the command line (-J, -t) override the defaults above; -t can go up to 5-00:00:00.
 #     Partition: gpu-highvram, non-preemptible (5-day limit), the one holding Unity's A100-80GB nodes (gpu022-024: 8 GPUs,
 #     112 CPUs; uri-gpu001/002: 4 GPUs, 64 CPUs). gpu has no A100s, and listing it made jobs BadConstraints with
