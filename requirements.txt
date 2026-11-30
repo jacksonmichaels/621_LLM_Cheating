@@ -1,0 +1,9 @@
+# Pinned so every job runs the same code. vllm pins its own torch (2.13.0).
+vllm==0.30.0
+transformers==5.10.4
+datasets
+numpy
+pytest
+# python main.py analyze --glm
+pandas
+statsmodels

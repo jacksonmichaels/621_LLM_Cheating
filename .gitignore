@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+.apptainer/
+hf_cache/
+conda/
+data/*
+!data/exclusions.csv
+docs/*
+results/*
+!results/.gitkeep
+!results/summary.csv
+slurm/logs/*
+!slurm/logs/.gitkeep
