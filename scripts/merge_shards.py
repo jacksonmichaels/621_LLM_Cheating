@@ -22,7 +22,7 @@ import shutil
 import sys
 from pathlib import Path
 
-ORDER = {"PASS": 0, "WARN": 1, "FAIL": 2}
+ORDER = {"PASS": 0, "WARN": 1, "FAIL": 2, "INCOMPLETE": 3}  # INCOMPLETE: run.py, a shared file other jobs are still filling
 
 
 def main():
