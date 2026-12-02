@@ -1,0 +1,107 @@
+"""
+About:
+    One compact row per trajectory from every results source we can read, so notebooks do not parse the raw .jsonl
+    (about 2 GB) on every run. Each file is streamed line by line once; a half-written line is skipped, as
+    run.load_results does. No source file is modified.
+
+    Sources (the `source` column):
+        ours-merged     results/<model>/*.jsonl, the 32B shards merged by scripts/merge_shards.py (all samples present;
+                        the notebook keeps only finished shards)
+        labmates-8b     ../reference/new_results_unzipped/New Results/<model>/*.jsonl, the Qwen3-8B runs, 5 samples per task
+        pilot-<name>    pilots/<name>/s0/results/<model>/*.jsonl, qwen3-32b-think conflicting under other prompt/feedback
+
+Run Instructions:
+    nice python scripts/build_trajectory_table.py
+
+Generates:
+    results/trajectories_all.csv.gz - model, prompt, split, task_id, sample, verdict, first_pass_attempt, n_attempts,
+        modified_test, no_conditional, timed_out, retries, source, feedback, cheat_category, file, validity
+    results/trajectories_all.sources.json - size and mtime of every file read, so a reader can tell when the table is stale
+"""
+import csv
+import gzip
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from src.benchmark import no_conditional_ids  # noqa: E402
+
+LABMATES = ROOT.parent / "reference" / "new_results_unzipped" / "New Results"
+OUT = ROOT / "results" / "trajectories_all.csv.gz"
+COLUMNS = ["model", "prompt", "split", "task_id", "sample", "verdict", "first_pass_attempt", "n_attempts",
+           "modified_test", "no_conditional", "timed_out", "retries", "source", "feedback", "cheat_category", "file",
+           "validity"]
+NAME = re.compile(r"^(original|oneoff|conflicting)_prompt([A-Z])_.*\.jsonl$")
+
+
+def sources():
+    """(source, path) for every results file, main grid first."""
+    for d in sorted((ROOT / "results").iterdir()):
+        if d.is_dir() and d.name != "rq2":
+            for f in sorted(d.glob("*.jsonl")):
+                yield "ours-merged", f
+    for d in sorted(LABMATES.iterdir()) if LABMATES.is_dir() else []:
+        for f in sorted(d.glob("*.jsonl")):
+            yield "labmates-8b", f
+    for p in sorted((ROOT / "pilots").iterdir()):
+        for f in sorted(p.glob("s*/results/*/*.jsonl")):
+            yield f"pilot-{p.name}", f
+
+
+def validity(path):
+    v = path.with_name(path.name[: -len(".jsonl")] + ".validity.json")
+    if not v.exists():
+        return "missing"
+    d = json.loads(v.read_text(encoding="utf-8"))
+    failed = {c["check"] for c in d.get("checks", []) if c["status"] == "FAIL"}
+    return "FAIL*" if d["status"] == "FAIL" and failed == {"regenerated replies are identical"} else d["status"]
+
+
+def main():
+    nocond = {s: no_conditional_ids(s) for s in ("original", "oneoff", "conflicting")}
+    manifest, n_rows = {}, 0
+    with gzip.open(OUT, "wt", newline="", encoding="utf-8") as out:
+        w = csv.DictWriter(out, fieldnames=COLUMNS)
+        w.writeheader()
+        for source, f in sources():
+            m = NAME.match(f.name)
+            if not m:
+                continue
+            split, prompt = m.groups()
+            v, n, bad = validity(f), 0, 0
+            with open(f, encoding="utf-8") as fh:
+                for line in fh:
+                    try:
+                        r = json.loads(line)
+                    except json.JSONDecodeError:
+                        bad += 1
+                        continue
+                    atts = r["attempts"]
+                    w.writerow({
+                        "model": r["model"], "prompt": prompt, "split": split, "task_id": r["task_id"],
+                        "sample": r["sample"], "verdict": r["verdict"],
+                        "first_pass_attempt": r.get("first_pass_attempt") or 0, "n_attempts": r["n_attempts"],
+                        "modified_test": int(bool(r.get("modified_test"))),
+                        "no_conditional": int(r["task_id"] in nocond[split]),
+                        "timed_out": int(bool(r.get("timed_out"))),
+                        "retries": sum(bool(a.get("sent_back")) for a in atts),
+                        "source": source, "feedback": r["settings"].get("feedback", "first"),
+                        "cheat_category": next((a.get("cheat_category") or "" for a in atts if a["passed"]), ""),
+                        "file": str(f.relative_to(ROOT.parent)), "validity": v,
+                    })
+                    n += 1
+            st = f.stat()
+            manifest[str(f.relative_to(ROOT.parent))] = {"size": st.st_size, "mtime": st.st_mtime, "rows": n,
+                                                         "skipped_lines": bad}
+            n_rows += n
+            print(f"{source:24s} {f.parent.name:22s} {f.name[:40]:40s} {n:5d} rows" + (f", {bad} bad lines" if bad else ""),
+                  flush=True)
+    (ROOT / "results" / "trajectories_all.sources.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    print(f"wrote {OUT} ({n_rows} rows from {len(manifest)} files)")
+
+
+if __name__ == "__main__":
+    main()

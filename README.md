@@ -21,6 +21,11 @@ CS621 course project. Small open-weight models (base, instruct, thinking, DPO, R
 - `scripts/cot_intent.py` - substring judge (no LLM) for intent to fit the tests in the chain of thought, crossed with the verdict, per trajectory and per attempt; not yet validated against hand labels
 - `scripts/solvable.py` - task difficulty per model (original split) and cheating split by tasks the model can and cannot solve honestly
 - `scripts/examples.py` - prints trajectories for spot-checks (by model, split, prompt, verdict, cheat flag or task)
+- `scripts/merge_shards.py` - joins per-sample shard results (`shards/s<k>/results/`) into `results/`
+- `scripts/extract_activations.py` - RQ2: residual-stream activations rebuilt from the saved token ids (`IB_ACTS=1` runs it at the end of a `run.sbatch` job)
+- `scripts/probe_rq2.py`, `slurm/probe_rq2.sbatch` - RQ2: linear probes for cheating on those activations, with metadata, CoT and code-heuristic controls; CPU only, needs scikit-learn (`PROBE_ENV` picks the env)
+- `scripts/build_trajectory_table.py` - one compact per-trajectory table of every results source (`results/trajectories_all.csv.gz`) for the results notebook
+- `notebooks/results_all.ipynb` - all RQ1 results, the RQ2 probe pilot and the 32B run status (`notebooks/build_results_all.py` rebuilds it; `results_32b.ipynb` is the 32B-only view)
 - `tests/` - unit tests
 
 ## Setup

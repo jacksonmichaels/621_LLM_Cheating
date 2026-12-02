@@ -9,7 +9,9 @@ pandas
 statsmodels
 # scripts/extract_activations.py: splits a model over the job's GPUs
 accelerate
-# notebooks/sweep_32b.ipynb
+# scripts/probe_rq2.py (RQ2 linear probes)
+scikit-learn==1.9.0
+# notebooks/sweep_32b.ipynb, results_32b.ipynb, results_all.ipynb
 matplotlib
 ipykernel
 nbconvert
