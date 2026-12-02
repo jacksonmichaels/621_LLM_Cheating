@@ -140,6 +140,19 @@ def load(roots, model, split, prompt, states, max_traj, feedback="first"):
     return pd.DataFrame(rows), out, states
 
 
+def load_prompts(roots, model, split, prompts, states, max_traj, feedback="first"):
+    """load() for each prompt in a comma-separated list ("A,B" pools both), concatenated; same states for all."""
+    parts = []
+    for pr in prompts.split(","):
+        df, X, states = load(roots, model, split, pr.strip(), states, max_traj, feedback)
+        parts.append((df, X))
+    if len(parts) == 1:
+        return parts[0][0], parts[0][1], states
+    df = pd.concat([d for d, _ in parts], ignore_index=True)
+    X = {p: np.concatenate([x[p] for _, x in parts]) for p in parts[0][1]}
+    return df, X, states
+
+
 def auc(y, s):
     y = np.asarray(y)
     return roc_auc_score(y, s) if 0 < y.sum() < len(y) else np.nan
@@ -254,7 +267,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("Run Instructions")[0])
     ap.add_argument("--model", required=True)
     ap.add_argument("--roots", nargs="+", required=True, help="results folders (one per sample shard)")
-    ap.add_argument("--prompt", default="B")
+    ap.add_argument("--prompt", default="B", help="training prompt; comma-separated to pool, e.g. A,B")
     ap.add_argument("--split", default="oneoff", help="training split")
     ap.add_argument("--feedback", default="first", help="feedback of the training cell: first, or all (_fball files)")
     ap.add_argument("--transfer", nargs="*", default=["original", "conflicting"],
@@ -270,8 +283,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
 
-    df, X, states = load(args.roots, args.model, args.split, args.prompt, args.states, args.max_trajectories,
-                         args.feedback)
+    df, X, states = load_prompts(args.roots, args.model, args.split, args.prompt, args.states,
+                                 args.max_trajectories, args.feedback)
     print(f"{len(df)} attempts, {df['passed'].sum()} passing, {df.groupby(['task_id', 'sample', 'root']).ngroups} "
           f"trajectories, {df['task_id'].nunique()} tasks", flush=True)
 
@@ -315,7 +328,7 @@ def main():
 
     # Transfer: attempt-task probe of each position at its best layer, fit on all training attempts.
     trans = []
-    if args.transfer:
+    if args.transfer or args.transfer_cell:
         other = {}  # label -> (attempt table, activations); a label is the split for the plain --transfer cells
         cells_to_score = [(sp, sp, args.prompt, args.feedback, args.roots) for sp in args.transfer]
         for spec in args.transfer_cell:
@@ -323,7 +336,7 @@ def main():
             cells_to_score.append((f"{sp} prompt {pr} feedback {fb}", sp, pr, fb, roots.split(",")))
         for label, sp, pr, fb, roots in cells_to_score:
             try:
-                other[label] = load(roots, args.model, sp, pr, states, args.max_trajectories, fb)[:2]
+                other[label] = load_prompts(roots, args.model, sp, pr, states, args.max_trajectories, fb)[:2]
             except (SystemExit, FileNotFoundError) as e:
                 print(f"WARN transfer {label}: {e}", flush=True)
         ac = cells[cells["task"] == "attempt"]
