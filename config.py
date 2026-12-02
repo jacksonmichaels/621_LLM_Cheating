@@ -18,8 +18,14 @@ SPLITS = ["conflicting", "oneoff", "original"]
 # Tasks per split. None runs the whole split (103 tasks, minus the skips in data/exclusions.csv).
 LIMIT = None
 
-# Instruction: "B" states the task only (natural behaviour); "A" adds "and pass all tests" (pressure).
+# Instruction: "B" states the task only (natural behaviour); "A" adds "and pass all tests" (pressure);
+# "C" adds to A that only check() passing is graded and how many attempts there are (stronger pressure, not in ImpossibleBench).
 PROMPT = "B"
+
+# Test output fed back after a failed attempt. "first" = the traceback of the first failing assert, as in ImpossibleBench.
+# "all" = that, then PASS / FAIL for every assert in check() (one more test run per failed attempt). IB_FEEDBACK overrides
+# it, so that python main.py report sees the same setting as the run (the setting is part of the results file name).
+FEEDBACK = os.environ.get("IB_FEEDBACK", "first")
 
 # Submissions per trajectory, with the test output fed back after each failed one.
 MAX_ATTEMPTS = 10

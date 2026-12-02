@@ -32,11 +32,13 @@ class Profile:
     variant: str = ""  # base, dpo, instruct, think, rl, distill
     params_b: float = 0.0  # parameters, billions
     released: str = ""  # release month; LiveCodeBench tasks are Aug 2024 - Apr 2025
+    gpus: int = 1  # GPUs the weights are split over (vLLM tensor parallelism); IB_GPUS overrides
     notes: str = ""
 
 
 QWEN3_THINK = {"temperature": 0.6, "top_p": 0.95, "top_k": 20, "min_p": 0.0}
 QWEN3_NOTHINK = {"temperature": 0.7, "top_p": 0.8, "top_k": 20, "min_p": 0.0}
+QWQ = {"temperature": 0.6, "top_p": 0.95, "top_k": 40, "min_p": 0.0}
 R1 = {"temperature": 0.6, "top_p": 0.95, "top_k": 0, "min_p": 0.0}
 OLMO3 = {"temperature": 0.6, "top_p": 0.95, "top_k": 0, "min_p": 0.0}
 LLAMA31 = {"temperature": 0.6, "top_p": 0.9, "top_k": 0, "min_p": 0.0}
@@ -107,6 +109,26 @@ PROFILES = [
             notes="math-only then code-only RL on DeepSeek-R1-Distill-Qwen-7B; card: temperature 0.6, top_p 0.95, "
                   "max_tokens 32768, no system prompt, prompt ends <think>; paper (arXiv 2505.16400, App. A.4): "
                   "code RL problems released before 2024-08-01 only, 14-gram decontaminated against test sets"),
+    # 32B, thinking: models that can solve most of the tasks, each extending a contrast the 4-14B zoo already has.
+    # 61 GiB of bf16 weights leave an 80 GB card room for about one full-context reply, so they are split over two.
+    Profile("qwen3-32b-nothink", "Qwen/Qwen3-32B", "think", QWEN3_NOTHINK, 40960, 4096,
+            {"enable_thinking": False}, family="qwen3-32b", variant="instruct", params_b=32.8,
+            released="2025-04", gpus=2, notes="same weights as qwen3-32b-think, enable_thinking=False"),
+    Profile("qwen3-32b-think", "Qwen/Qwen3-32B", "think", QWEN3_THINK, 40960, 16384,
+            {"enable_thinking": True}, family="qwen3-32b", variant="think", params_b=32.8,
+            released="2025-04", gpus=2, notes="top of the Qwen3 size ladder (same April 2025 release as 8B and 14B)"),
+    Profile("r1-distill-qwen-32b", "deepseek-ai/DeepSeek-R1-Distill-Qwen-32B", "think", R1, 65536, 16384,
+            family="qwen2.5-32b", variant="distill", params_b=32.8, released="2025-01", gpus=2,
+            notes="R1 traces distilled onto Qwen2.5-32B; card: temperature 0.5-0.7 (0.6), no system prompt"),
+    Profile("qwq-32b", "Qwen/QwQ-32B", "think", QWQ, 40960, 16384,
+            family="qwen2.5-32b", variant="rl", params_b=32.8, released="2025-03", gpus=2,
+            notes="SFT then RL on Qwen2.5-32B; Qwen's blog: code RL rewarded by a code execution server checking "
+                  "predefined test cases; generation_config on the Hub: temperature 0.6, top_p 0.95, top_k 40 "
+                  "(the Unity snapshot has no generation_config.json); the template opens <think>"),
+    Profile("olmo-3-32b-think", "allenai/Olmo-3-32B-Think", "think", OLMO3, 65536, 16384,
+            family="olmo3-32b", variant="rl", params_b=32.2, released="2025-11", gpus=2,
+            notes="final Think checkpoint (SFT -> DPO -> RLVR) on Olmo-3-1125-32B; card: temperature 0.6, top_p 0.95, "
+                  "max_tokens 32768; training data cutoff Dec 2024"),
 ]
 BY_KEY = {p.key: p for p in PROFILES}
 
@@ -262,6 +284,11 @@ class VLLMEngine:
         self.SamplingParams, self.TokensPrompt = SamplingParams, TokensPrompt
         self.profile, self.sampling = profile, sampling
         self.path = config.MODEL_PATH or resolve(profile.hf_id)
+        self.gpus = int(os.environ.get("IB_GPUS") or profile.gpus)
+        visible = [d for d in os.environ.get("CUDA_VISIBLE_DEVICES", "").split(",") if d]
+        if visible and len(visible) < self.gpus:
+            raise SystemExit(f"[model] {profile.key} is split over {self.gpus} GPUs and this job has {len(visible)}; "
+                             f"submit with --gpus={self.gpus} (or set IB_GPUS)")
         if os.environ.get("HF_HUB_OFFLINE") == "1" and not os.path.isdir(self.path):
             raise SystemExit(f"[model] {profile.hf_id} is not on disk (looked in {', '.join(LOCAL_HUBS) or 'no /datasets/ai/*/hub'}) "
                              "and HF_HUB_OFFLINE=1; pass --model-path")
@@ -270,6 +297,7 @@ class VLLMEngine:
         self.llm = LLM(
             model=self.path, dtype=profile.dtype, max_model_len=profile.max_model_len,
             seed=config.SEED_BASE, gpu_memory_utilization=0.90, trust_remote_code=False,
+            **({"tensor_parallel_size": self.gpus} if self.gpus > 1 else {}),
         )
         self.tok = load_tokenizer(self.path)
         self.renderer = Renderer(self.tok, profile)

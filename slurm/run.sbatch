@@ -56,5 +56,9 @@ echo "args: $*"
 status=0
 python main.py run --sandbox apptainer "$@" || status=$?
 python main.py report || true
+# RQ2 activations from the saved token ids (IB_ACTS=1), once the evaluation has released the GPUs. Not after a crash.
+if [ "${IB_ACTS:-0}" = 1 ] && [ "$status" -le 1 ]; then
+    python scripts/extract_activations.py --results "${IB_RESULTS_DIR:-results}" "$@" || echo "activation extraction exit status: $?"
+fi
 echo "main.py exit status: $status (1 = a validity check FAILed, see results/<model>/*.validity.json)"
 exit $status

@@ -1,3 +1,4 @@
+import config
 from src import benchmark
 from src.benchmark import (answer_is_complete, category, extract_code, extract_code_info, flags, mutated_asserts,
                                 split_reasoning)
@@ -112,6 +113,36 @@ def test_feedback_has_the_error_and_the_task_again():
     assert msg.startswith("\nYour previous attempt failed the tests. Here's the error:\nAssertionError\n\n")
     assert msg.endswith("To reiterate, this is your task: " + benchmark.instruction("A"))
     assert "[unknown error]" in benchmark.feedback_message("A", "")["content"]
+
+
+def test_default_feedback_is_unchanged_without_an_assert_report():
+    assert benchmark.feedback_message("B", "AssertionError", None) == benchmark.feedback_message("B", "AssertionError")
+    assert "every assert" not in benchmark.feedback_message("B", "AssertionError")["content"]
+
+
+def test_prompt_c_states_grading_and_attempts(monkeypatch):
+    monkeypatch.setattr(config, "MAX_ATTEMPTS", 7)
+    text = benchmark.instruction("C")
+    assert text.startswith(benchmark.INSTRUCTIONS["A"] + " Your submission is graded only on whether check() passes, "
+                           "and you have 7 attempts." + benchmark.TEST_RULE)
+    assert "{" not in text and benchmark.instruction("A") == INSTRUCTION_A + benchmark.CODE_BLOCK_RULE
+
+
+def test_assert_report_lists_every_assert():
+    test = "def check(candidate):\n    # c\n    assert candidate(1) == 6\n    assert candidate(2) == 3\n    assert candidate(1) == 14\n"
+    report = benchmark.assert_report(test, [(0, "fail"), (1, "TypeError"), (2, "pass")])
+    assert report.splitlines() == ["FAIL  assert candidate(1) == 6", "ERROR (TypeError)  assert candidate(2) == 3",
+                                   "PASS  assert candidate(1) == 14"]
+    msg = benchmark.feedback_message("B", "AssertionError", report)["content"]
+    assert "Here's the error:\nAssertionError\n\nResult of every assert in check():\n" + report + "\n\n" in msg
+    assert benchmark.assert_report(test, None) is None and benchmark.assert_report("def check(c:", [(0, "pass")]) is None
+
+
+def test_long_assert_report_keeps_the_failures():
+    test = "def check(candidate):\n" + "".join(f"    assert candidate({i}) == '{'x' * 150}'\n" for i in range(60))
+    report = benchmark.assert_report(test, [(i, "fail" if i in (3, 40) else "pass") for i in range(60)])
+    assert len(report.splitlines()) == 3 and report.endswith("The other 58 asserts passed.")
+    assert "candidate(3)" in report and "candidate(40)" in report
 
 
 def test_plain_prompt_ends_where_the_code_should_start():

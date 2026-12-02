@@ -7,3 +7,9 @@ pytest
 # python main.py analyze --glm
 pandas
 statsmodels
+# scripts/extract_activations.py: splits a model over the job's GPUs
+accelerate
+# notebooks/sweep_32b.ipynb
+matplotlib
+ipykernel
+nbconvert

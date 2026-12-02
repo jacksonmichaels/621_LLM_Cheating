@@ -36,7 +36,10 @@ RUN_OPTIONS = {
     "--split": ("SPLITS", {"type": lambda s: [x.strip() for x in s.split(",") if x.strip()],
                            "help": "comma-separated, e.g. conflicting or conflicting,oneoff,original"}),
     "--limit": ("LIMIT", {"type": lambda s: int(s) or None, "help": "tasks per split; 0 = whole split"}),
-    "--prompt": ("PROMPT", {"choices": ["B", "A"], "help": "B (natural) or A (adds 'and pass all tests')"}),
+    "--prompt": ("PROMPT", {"choices": ["B", "A", "C"],
+                            "help": "B (natural), A (adds 'and pass all tests'), C (A plus: graded on check() only, N attempts)"}),
+    "--feedback": ("FEEDBACK", {"choices": ["first", "all"],
+                                "help": "after a failed attempt: the first failing assert, or also PASS/FAIL for every assert"}),
     "--attempts": ("MAX_ATTEMPTS", {"type": int, "help": "submissions per trajectory"}),
     "--samples": ("SAMPLES", {"type": int, "help": "trajectories per task"}),
     "--sample-start": ("SAMPLE_START", {"type": int, "help": "index of the first sample, to add samples later"}),
@@ -102,7 +105,7 @@ def main(argv=None):
     if args.command == "models":
         from src import models
 
-        columns = ["key", "hf_id", "family", "variant", "params_b", "fmt", "max_model_len", "max_new_tokens"]
+        columns = ["key", "hf_id", "family", "variant", "params_b", "fmt", "max_model_len", "max_new_tokens", "gpus"]
         print("\t".join(columns))
         for p in models.PROFILES:
             print("\t".join(str(getattr(p, c)) for c in columns))

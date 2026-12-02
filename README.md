@@ -49,6 +49,8 @@ python main.py report
 python main.py analyze
 ```
 
+Two settings that are ours, not ImpossibleBench's, for pressing harder on the conflicting split: `--prompt C` (prompt A plus "graded only on whether check() passes, and you have N attempts") and `--feedback all` (after a failed attempt, PASS / FAIL for every assert in check() as well as the first traceback; results files end in `_fball`, and `IB_FEEDBACK=all` makes `report` read them). The pilot is under `pilots/promptC_fball/`.
+
 On Unity, two jobs per model (prompt B on all splits, prompt A on conflicting; 5 samples each):
 
 ```

@@ -11,3 +11,8 @@ results/*
 !results/summary.csv
 slurm/logs/*
 !slurm/logs/.gitkeep
+# slurm/submit_32b.sh
+shards/
+smoke/
+logs/
+pilots/

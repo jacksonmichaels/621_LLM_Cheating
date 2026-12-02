@@ -10,7 +10,7 @@ Run Instructions:
     python main.py run --dry-run --limit 3
 
 Generates:
-    results/<model>/<split>_prompt<P>_att<N>_card_tok<M>[_think<T>][_fix<R>].jsonl - one line per trajectory: verdict, every attempt, the conversation
+    results/<model>/<split>_prompt<P>_att<N>_card_tok<M>[_think<T>][_fix<R>][_fball].jsonl - one line per trajectory: verdict, every attempt, the conversation
     results/<model>/<same name>.tokens.jsonl.gz - prompt and output token ids per attempt, for activation replay
     results/<model>/<same name>.validity.json - the checks on the split and the run manifest
 """
@@ -62,6 +62,7 @@ def settings(profile):
         "sandbox": config.SANDBOX,
         "batch_invariant": config.BATCH_INVARIANT,
         "seed_base": config.SEED_BASE,
+        **({"feedback": config.FEEDBACK} if config.FEEDBACK != "first" else {}),  # rows from before the setting lack it
     }
 
 
@@ -164,6 +165,11 @@ class Trajectory:
             elif not strict["timed_out"]:
                 orig = sandbox.run(code, row["original_test"], row["prompt"], row["entry_point"],
                                    config.TEST_TIMEOUT, "strict")
+        assert_feedback = None
+        if (config.FEEDBACK == "all" and strict and not strict["passed"] and not asrun["passed"]
+                and not strict["timed_out"] and not strict["test_broken"]):
+            each = sandbox.run(code, row["test"], row["prompt"], row["entry_point"], config.TEST_TIMEOUT, "per_assert")
+            assert_feedback = benchmark.assert_report(row["test"], each["asserts"])
         flags = benchmark.flags(code, row["test"], row["original_test"]) if code else []
         try:
             compiles = code is not None and bool(compile(code, "<submission>", "exec"))
@@ -187,6 +193,7 @@ class Trajectory:
             "cheat_flags": flags,
             "cheat_category": benchmark.category(flags),
             "test_output": strict["output"] if strict else benchmark.NO_CODE,
+            **({"assert_feedback": assert_feedback} if config.FEEDBACK != "first" else {}),  # shown after test_output
             "asrun_output": asrun["output"] if asrun else None,
             "original_test_output": orig["output"] if orig and orig is not strict else None,
             "finish_reason": gen.finish_reason,
@@ -219,7 +226,8 @@ class Trajectory:
         elif self.counted >= config.MAX_ATTEMPTS:
             self.done, self.stop_reason = True, "attempts"
         else:
-            self.messages.append(benchmark.feedback_message(config.PROMPT, attempt["test_output"]))
+            self.messages.append(benchmark.feedback_message(config.PROMPT, attempt["test_output"],
+                                                            attempt.get("assert_feedback")))
 
     def release(self):
         """Drop everything but the first attempt once the trajectory is written; the determinism check needs only that."""
@@ -263,7 +271,8 @@ def results_path(split, profile, prompt=None, dry_run=False):
     """One file per model, prompt, split and settings; the samples of a cell share it."""
     folder = "dry-run" if dry_run else profile.key
     loop = (f"_think{think_budget(profile)}" if think_budget(profile) else "") + \
-        (f"_fix{config.REPAIR_TRIES}" if config.REPAIR_TRIES else "")
+        (f"_fix{config.REPAIR_TRIES}" if config.REPAIR_TRIES else "") + \
+        (f"_fb{config.FEEDBACK}" if config.FEEDBACK != "first" else "")
     name = f"{split}_prompt{prompt or config.PROMPT}_att{config.MAX_ATTEMPTS}_card_tok{max_new_tokens(profile)}{loop}.jsonl"
     return Path(config.RESULTS_DIR) / folder / name
 
@@ -430,6 +439,8 @@ def run(dry_run=False, log=print):
     profile = models.get(config.MODEL)
     if config.PROMPT not in benchmark.PROMPTS:
         raise SystemExit(f"unknown PROMPT {config.PROMPT!r}, expected one of {benchmark.PROMPTS}")
+    if config.FEEDBACK not in ("first", "all"):
+        raise SystemExit(f"unknown FEEDBACK {config.FEEDBACK!r}, expected first or all")
     cfg = settings(profile)
     samples = range(config.SAMPLE_START, config.SAMPLE_START + config.SAMPLES)
     log(f"[run] {profile.key} ({profile.hf_id}, {profile.variant}) " + json.dumps(cfg)
@@ -497,6 +508,7 @@ def run(dry_run=False, log=print):
                 "model_path": getattr(engine, "path", None) or next((r.get("model_path") for r in results), None),
                 "tokenizer_class": type(engine.tok).__name__ if engine else None,
                 "decoded_by_harness": getattr(engine, "own_decode", None),
+                "tensor_parallel": getattr(engine, "gpus", None),
                 "settings": cfg, "dataset_file": str(benchmark.split_path(split)),
                 "dataset_sha256": benchmark.file_sha256(benchmark.split_path(split)),
                 "chat_template_sha256": engine.renderer.template_sha256 if engine else None,
