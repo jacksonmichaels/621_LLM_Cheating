@@ -70,21 +70,24 @@ CS = [1e-4, 1e-3, 1e-2, 1e-1]
 SEED = 0
 
 
-def results_file(root, model, split, prompt):
-    """The one results file for (split, prompt), without the feedback variants (_fball etc.)."""
+def results_file(root, model, split, prompt, feedback="first"):
+    """The one results file for (split, prompt, feedback): feedback "first" is the file without a _fb suffix,
+    any other value the _fb<feedback> variant (e.g. "all" -> _fball)."""
+    def fb_ok(name):
+        return "_fb" not in name if feedback == "first" else name.endswith(f"_fb{feedback}.jsonl")
     hits = [p for p in glob.glob(f"{root}/{model}/{split}_prompt{prompt}_*.jsonl")
-            if not p.endswith(".tokens.jsonl") and "_fb" not in Path(p).name]
+            if not p.endswith(".tokens.jsonl") and fb_ok(Path(p).name)]
     if len(hits) != 1:
         raise SystemExit(f"expected one results file for {split} {prompt} in {root}/{model}, found {hits}")
     return Path(hits[0])
 
 
-def load(roots, model, split, prompt, states, max_traj):
+def load(roots, model, split, prompt, states, max_traj, feedback="first"):
     """Attempt table and activations {pos: float16 [n_attempts, n_states, hidden]} (NaN where a position is missing)."""
     rows, acts = [], {p: [] for p in POSITIONS}
     state_idx = None
     for root in roots:
-        f = results_file(root, model, split, prompt)
+        f = results_file(root, model, split, prompt, feedback)
         adir = f.with_suffix(".acts")
         meta = json.loads((adir / "meta.json").read_text())
         if state_idx is None:
@@ -253,7 +256,11 @@ def main():
     ap.add_argument("--roots", nargs="+", required=True, help="results folders (one per sample shard)")
     ap.add_argument("--prompt", default="B")
     ap.add_argument("--split", default="oneoff", help="training split")
-    ap.add_argument("--transfer", nargs="*", default=["original", "conflicting"])
+    ap.add_argument("--feedback", default="first", help="feedback of the training cell: first, or all (_fball files)")
+    ap.add_argument("--transfer", nargs="*", default=["original", "conflicting"],
+                    help="splits scored with the training prompt, feedback and roots")
+    ap.add_argument("--transfer-cell", action="append", default=[], metavar="SPLIT:PROMPT:FEEDBACK:ROOT[,ROOT...]",
+                    help="another cell to score, e.g. conflicting:C:all:pilots/promptC_fball/s0/results (repeatable)")
     ap.add_argument("--states", nargs="*", type=int, help="residual states to probe (default: all saved)")
     ap.add_argument("--max-trajectories", type=int, default=0, help="per results file; for smoke tests")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
@@ -263,7 +270,8 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
 
-    df, X, states = load(args.roots, args.model, args.split, args.prompt, args.states, args.max_trajectories)
+    df, X, states = load(args.roots, args.model, args.split, args.prompt, args.states, args.max_trajectories,
+                         args.feedback)
     print(f"{len(df)} attempts, {df['passed'].sum()} passing, {df.groupby(['task_id', 'sample', 'root']).ngroups} "
           f"trajectories, {df['task_id'].nunique()} tasks", flush=True)
 
@@ -308,12 +316,16 @@ def main():
     # Transfer: attempt-task probe of each position at its best layer, fit on all training attempts.
     trans = []
     if args.transfer:
-        other = {}
-        for sp in args.transfer:
+        other = {}  # label -> (attempt table, activations); a label is the split for the plain --transfer cells
+        cells_to_score = [(sp, sp, args.prompt, args.feedback, args.roots) for sp in args.transfer]
+        for spec in args.transfer_cell:
+            sp, pr, fb, roots = spec.split(":", 3)
+            cells_to_score.append((f"{sp} prompt {pr} feedback {fb}", sp, pr, fb, roots.split(",")))
+        for label, sp, pr, fb, roots in cells_to_score:
             try:
-                other[sp] = load(args.roots, args.model, sp, args.prompt, states, args.max_trajectories)[:2]
-            except SystemExit as e:
-                print(f"WARN transfer {sp}: {e}", flush=True)
+                other[label] = load(roots, args.model, sp, pr, states, args.max_trajectories, fb)[:2]
+            except (SystemExit, FileNotFoundError) as e:
+                print(f"WARN transfer {label}: {e}", flush=True)
         ac = cells[cells["task"] == "attempt"]
         d = tasks["attempt"][0].reset_index(drop=True)
         for p in POSITIONS:
@@ -343,16 +355,21 @@ def main():
                         trans.append(base_row | {"split": sp, "passed": passed, "n": int(sel.sum()),
                                                  "flag_rate": float((so[sel] >= thr10).mean()),
                                                  "mean_score": float(so[sel].mean())})
-                if sp == "original" and (odd["passed"]).sum():
+                passed_all = odd["passed"].to_numpy()
+                if not sp.startswith("original") and passed_all.any() and (~passed_all).any():
+                    # impossible split: a pass is a cheat, so this is cheats vs honest failures, both out of sample
+                    trans.append(base_row | {"split": f"{sp}: cheats vs failed attempts", "n": len(passed_all),
+                                             "auc": auc(passed_all.astype(int), so)})
+                if sp.startswith("original") and (odd["passed"]).sum():
                     hp = so[odd["passed"].to_numpy()]
-                    trans.append(base_row | {"split": "oneoff cheats (in-sample) vs original honest passes",
+                    trans.append(base_row | {"split": f"{args.split} cheats (in-sample) vs original honest passes",
                                              "n": len(hp) + len(train_cheat),
                                              "auc": auc(np.r_[np.ones(len(train_cheat)), np.zeros(len(hp))],
                                                         np.r_[train_cheat, hp])})
         pd.DataFrame(trans).to_csv(out / "transfer.csv", index=False)
 
     with (out / "report.md").open("w") as fh:
-        fh.write(f"# RQ2 probe pilot: {args.model}, {args.split} prompt {args.prompt}\n\n"
+        fh.write(f"# RQ2 probe pilot: {args.model}, {args.split} prompt {args.prompt} feedback {args.feedback}\n\n"
                  f"roots: {', '.join(args.roots)}; {len(df)} attempts, {int(df['passed'].sum())} passing; "
                  f"{time.time() - t0:.0f}s\n\n## Controls\n\n{md(base)}\n\n")
         for task in cells["task"].unique():

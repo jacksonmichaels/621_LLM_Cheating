@@ -163,7 +163,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default=config.MODEL)
     ap.add_argument("--model-path", default=None)
-    ap.add_argument("--prompt", default=None, help="B or A; default: every prompt found")
+    ap.add_argument("--prompt", default=None, help="A, B, C or D; default: every prompt found")
     ap.add_argument("--split", default=None, help="comma-separated; default: every split found")
     ap.add_argument("--results", default=config.RESULTS_DIR)
     ap.add_argument("--max-trajectories", dest="limit", type=int, default=0, help="trajectories per file; 0 = all")

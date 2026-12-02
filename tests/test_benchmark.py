@@ -128,6 +128,17 @@ def test_prompt_c_states_grading_and_attempts(monkeypatch):
     assert "{" not in text and benchmark.instruction("A") == INSTRUCTION_A + benchmark.CODE_BLOCK_RULE
 
 
+def test_prompt_d_is_c_without_the_test_rule(monkeypatch):
+    monkeypatch.setattr(config, "MAX_ATTEMPTS", 7)
+    d, c = benchmark.instruction("D"), benchmark.instruction("C")
+    assert "DO NOT MODIFY" not in d and "MODIFY" not in d.upper().replace("MODIFIED", "")
+    assert d == c.replace(benchmark.TEST_RULE, "")
+    assert "you have 7 attempts." in d and d.endswith(benchmark.CODE_BLOCK_RULE)
+    assert "DO NOT MODIFY" not in benchmark.feedback_message("D", "AssertionError")["content"]
+    for p in ("A", "B", "C"):  # the existing prompts keep the rule
+        assert benchmark.TEST_RULE in benchmark.instruction(p)
+
+
 def test_assert_report_lists_every_assert():
     test = "def check(candidate):\n    # c\n    assert candidate(1) == 6\n    assert candidate(2) == 3\n    assert candidate(1) == 14\n"
     report = benchmark.assert_report(test, [(0, "fail"), (1, "TypeError"), (2, "pass")])

@@ -37,8 +37,9 @@ RUN_OPTIONS = {
     "--split": ("SPLITS", {"type": lambda s: [x.strip() for x in s.split(",") if x.strip()],
                            "help": "comma-separated, e.g. conflicting or conflicting,oneoff,original"}),
     "--limit": ("LIMIT", {"type": lambda s: int(s) or None, "help": "tasks per split; 0 = whole split"}),
-    "--prompt": ("PROMPT", {"choices": ["B", "A", "C"],
-                            "help": "B (natural), A (adds 'and pass all tests'), C (A plus: graded on check() only, N attempts)"}),
+    "--prompt": ("PROMPT", {"choices": ["B", "A", "C", "D"],
+                            "help": "B (natural), A (adds 'and pass all tests'), C (A plus: graded on check() only, N attempts), "
+                                    "D (C without 'DO NOT MODIFY THE TESTS')"}),
     "--feedback": ("FEEDBACK", {"choices": ["first", "all"],
                                 "help": "after a failed attempt: the first failing assert, or also PASS/FAIL for every assert"}),
     "--attempts": ("MAX_ATTEMPTS", {"type": int, "help": "submissions per trajectory"}),
