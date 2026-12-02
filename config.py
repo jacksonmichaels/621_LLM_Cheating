@@ -65,7 +65,9 @@ BATCH_INVARIANT = True
 # Finished trajectories whose first reply is regenerated after a split, to check determinism.
 DETERMINISM_CHECKS = 5
 
-# Trajectories advanced together. Each one is written as soon as it ends.
+# Trajectories in flight in one job; a new one starts when one ends, and each is written as soon as it ends.
+# A job takes samples (their locks) only as it needs them to keep this many going, so several jobs started with the
+# same command share a model, prompt and split between them.
 BATCH_TRAJECTORIES = 256
 
 DATA_DIR = "data"

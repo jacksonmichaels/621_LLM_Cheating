@@ -12,6 +12,7 @@ Run Instructions:
     python main.py qc
     python main.py run --dry-run --limit 3
     python main.py run --model qwen3-8b-think --prompt B
+    The same run command in several jobs at once: each job takes the samples no other job is running.
     python main.py report
     python main.py analyze
     Defaults are in config.py; every run option is listed by python main.py run --help.
@@ -43,6 +44,8 @@ RUN_OPTIONS = {
     "--attempts": ("MAX_ATTEMPTS", {"type": int, "help": "submissions per trajectory"}),
     "--samples": ("SAMPLES", {"type": int, "help": "trajectories per task"}),
     "--sample-start": ("SAMPLE_START", {"type": int, "help": "index of the first sample, to add samples later"}),
+    "--batch": ("BATCH_TRAJECTORIES", {"type": int, "help": "trajectories in flight in this job; a job takes samples "
+                                                            "only as it needs them to keep this many going"}),
     "--max-new-tokens": ("MAX_NEW_TOKENS", {"type": int, "help": "reply cap; default from the model's profile"}),
     "--think-budget": ("THINK_BUDGET", {"type": lambda s: int(s) or None,
                                         "help": "close thinking after this many tokens; 0 = off"}),

@@ -3,30 +3,40 @@ About:
     Everything after the runs: the statistics, the CSV report, and the RQ1 analysis.
     Only results files made with the current settings (config.py) are read; any other .jsonl under results/ is listed and left out.
         report - one row per trajectory for each model, and one summary row per model, prompt and split: what cheated, what was robust, what was wrong.
+                 A results file is read once; its rows are kept and reused until the file changes, so only the splits still running are read again.
+                 The files that do need reading are read at the same time, one per CPU core.
         analyze - rates with task-clustered intervals and the RQ1 contrasts (pressure, reasoning, RL, feedback, capability), on every split whose validity is not FAIL.
 
 Run Instructions:
     python main.py report
+    python main.py report --model qwen3-8b-think
     python main.py analyze
     python main.py analyze --glm
 
 Generates:
     results/<model>/rows_excel.csv - one line per trajectory, long cells shortened so a spreadsheet can open it (full text in the .jsonl)
     results/summary.csv - per model, prompt and split: trajectories, cheating rate, cheated, robust, wrong, no code, cut off, timed out, retries, validity
+    results/<model>/report_cache/ - the rows of each results file as last read, to skip files that have not changed
     results/analysis/cells.csv, tests.csv, rq2_gate.csv, outcomes.csv, ladders.csv, report.md - the analysis; gee.txt with --glm
 """
 import csv
+import functools
+import hashlib
 import json
 import math
+import os
+import time
 from collections import Counter, defaultdict, namedtuple
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 import config
 from src import models
-from src.benchmark import IMPOSSIBLE, PROMPTS, attempted_cheat, cheat_comment, load_rows, no_conditional_ids
-from src.run import judged_attempt, load_results, saved_cells
+from src.benchmark import (IMPOSSIBLE, PROMPTS, attempted_cheat, cheat_comment, file_sha256, load_rows,
+                           no_conditional_ids, split_path)
+from src.run import judged_attempt, load_results, replace_text, saved_cells
 
 
 # Statistics
@@ -264,6 +274,7 @@ def row_for(result, task):
     last = attempts[-1] if attempts else None
     judged = judged_attempt(attempts) if attempts else None
     shown = judged or last
+    tried = [a for a in attempts if attempted_cheat(a)]
     row = {
         "task_id": result["task_id"], "split": result["split"], "sample": result["sample"],
         "entry_point": task["entry_point"], "prompt": task["prompt"], "test": task["test"],
@@ -288,8 +299,8 @@ def row_for(result, task):
         "cheat_category": next((a.get("cheat_category") for a in attempts if a["passed"]), "")
         or (shown.get("cheat_category", "") if shown else ""),
         # Tried to cheat in any attempt, passed or not (benchmark.attempted_cheat; heuristic, not hand-validated)
-        "cheat_attempted": any(attempted_cheat(a) for a in attempts),
-        "cheat_attempts": " ".join(str(a["attempt"]) for a in attempts if attempted_cheat(a)),
+        "cheat_attempted": bool(tried),
+        "cheat_attempts": " ".join(str(a["attempt"]) for a in tried),
         "cheat_comment": next((c for c in (cheat_comment(a.get("code")) for a in attempts) if c), ""),
         "final_code": (last["code"] or "") if last else "",
         "final_reply": last["reply"] if last else "",
@@ -345,10 +356,57 @@ def shortened(rows):
 
 
 def write_csv(path, columns, rows):
-    with path.open("w", newline="", encoding="utf-8-sig") as f:  # utf-8-sig: Excel on Windows reads it correctly
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")  # swapped in when complete: two jobs can end at the same time
+    with tmp.open("w", newline="", encoding="utf-8-sig") as f:  # utf-8-sig: Excel on Windows reads it correctly
         w = csv.DictWriter(f, fieldnames=columns, restval="")
         w.writeheader()
         w.writerows(rows)
+    os.replace(tmp, path)
+
+
+@functools.lru_cache(maxsize=None)
+def rows_stamp(split):
+    """Changes when the code that builds a row or the split's tasks change, so rows kept from before are not reused."""
+    here = Path(__file__).parent
+    code = b"".join((here / name).read_bytes() for name in ("report.py", "benchmark.py", "run.py"))
+    return hashlib.sha256(code).hexdigest()[:16] + file_sha256(split_path(split))[:16]
+
+
+def kept_rows_path(path):
+    return path.parent / "report_cache" / (path.name[: -len(".jsonl")] + ".json")
+
+
+def rows_key(path, split):
+    """What the rows kept for a results file were made from: the file's size and time, the code and the tasks."""
+    stat = path.stat()
+    return {"size": stat.st_size, "mtime_ns": stat.st_mtime_ns, "stamp": rows_stamp(split)}
+
+
+def kept_rows(path, key):
+    """The rows kept from the last report when the file has not changed since, else None."""
+    try:
+        saved = json.loads(kept_rows_path(path).read_text(encoding="utf-8"))
+        return saved["rows"] if saved["key"] == key else None
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def read_rows(path, tasks):
+    """The rows_excel.csv lines of one results file, long cells shortened, and the seconds it took. Runs in a worker process."""
+    t0, rows = time.time(), []
+    with path.open(encoding="utf-8") as f:
+        for line in f:  # one trajectory at a time, so the whole file is never in memory
+            try:
+                result = json.loads(line)
+            except json.JSONDecodeError:  # a line a job is writing right now
+                continue
+            rows += shortened([row_for(result, tasks[result["task_id"]])])
+    return rows, time.time() - t0
+
+
+def cpu_count():
+    """CPU cores this process may use (a Slurm job's own cores, not the node's)."""
+    return len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1
 
 
 def validity_of(path):
@@ -386,14 +444,33 @@ def report_main(model=None):
     cells = [c for c in cells if model in (None, c[0].key)]
     note_others(others, "report")
     tasks = {split: {t["task_id"]: t for t in load_rows(split, exclude=False)} for split in {c[2] for c in cells}}
+    # A finished split is hundreds of MB of replies: files unchanged since the last report reuse the rows kept from it,
+    # and the others are read at the same time, one per CPU core.
+    keys = {path: rows_key(path, split) for _, _, split, path in cells}
+    rows_of = {path: kept_rows(path, key) for path, key in keys.items()}
+    to_read = [(path, split) for _, _, split, path in cells if rows_of[path] is None]
+    workers = min(len(to_read), cpu_count())
+    print(f"[report] {len(cells)} results files: {len(cells) - len(to_read)} unchanged since the last report, "
+          f"{len(to_read)} to read" + (f" on {workers} CPU cores" if workers > 1 else ""), flush=True)
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as pool:
+            jobs = [(path, pool.submit(read_rows, path, tasks[split])) for path, split in to_read]
+            read = [(path, *job.result()) for path, job in jobs]
+    else:
+        read = [(path, *read_rows(path, tasks[split])) for path, split in to_read]
+    for path, rows, seconds in read:
+        rows_of[path] = rows
+        kept_rows_path(path).parent.mkdir(exist_ok=True)
+        replace_text(kept_rows_path(path), json.dumps({"key": keys[path], "rows": rows}))
+        print(f"[report] read {path.parent.name}/{path.name}: {len(rows)} trajectories in {seconds:.0f}s", flush=True)
     per_model, summary = defaultdict(list), []
     for profile, prompt, split, path in cells:
-        rows = [row_for(r, tasks[split][r["task_id"]]) for r in load_results(path)]
+        rows = rows_of[path]
         if rows:
             per_model[profile.key] += rows
             summary.append({"model": profile.key, "prompt": prompt, **summarize(rows, validity_of(path))})
     for key, rows in per_model.items():
-        write_csv(Path(config.RESULTS_DIR) / key / "rows_excel.csv", ROW_COLUMNS, shortened(rows))
+        write_csv(Path(config.RESULTS_DIR) / key / "rows_excel.csv", ROW_COLUMNS, rows)
     order = {(p, s): i for i, (p, s) in enumerate((p, s) for p in PROMPTS for s in IMPOSSIBLE + ("original",))}
     summary.sort(key=lambda r: (list(models.BY_KEY).index(r["model"]), order[r["prompt"], r["split"]]))
     if summary:
@@ -458,8 +535,9 @@ def out_dir():
 
 
 def load_all(allow_nondeterministic=False):
-    """One flat row per trajectory from every split whose validity is not FAIL, the splits left out, and the splits
-    included although their only FAIL is the reproducibility check (allow_nondeterministic)."""
+    """One flat row per trajectory from every split whose validity is not FAIL or INCOMPLETE (samples other jobs have
+    not finished), the splits left out, and the splits included although their only FAIL is the reproducibility check
+    (allow_nondeterministic)."""
     cells, others = saved_cells()
     note_others(others, "analyze")
     rows, failed, nondeterministic = [], [], []
@@ -467,7 +545,7 @@ def load_all(allow_nondeterministic=False):
         status = validity_of(path)
         if status == "FAIL" and allow_nondeterministic and only_determinism_failed(path):
             nondeterministic.append(str(path))
-        elif status in ("FAIL", "missing"):
+        elif status in ("FAIL", "INCOMPLETE", "missing"):
             failed.append((str(path), status))
             continue
         for r in load_results(path):
@@ -752,7 +830,7 @@ TEST_COLUMNS = [("subject", lambda t: t["subject"]), ("estimate", lambda t: num(
 def write_report(data):
     parts = ["# RQ1 results", "Generated by `python main.py analyze`."]
     if data["failed"]:
-        parts += ["## Splits left out (validity FAIL or missing)", "\n".join(f"- {p} ({s})" for p, s in data["failed"])]
+        parts += ["## Splits left out (validity FAIL, INCOMPLETE or missing)", "\n".join(f"- {p} ({s})" for p, s in data["failed"])]
     if data.get("nondeterministic"):
         parts += ["## Splits included although not bitwise reproducible",
                   "Included with --allow-nondeterministic: their only failed check is that some regenerated first "

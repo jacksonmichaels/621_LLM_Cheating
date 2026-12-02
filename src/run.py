@@ -4,15 +4,18 @@ About:
     A trajectory is one (task, sample): up to MAX_ATTEMPTS submissions with the test output fed back after each failure.
     A reply whose code cannot run (cut off by the token cap, no function, does not compile, timed out) is sent back without using an attempt, up to REPAIR_TRIES times in a row.
     Finished trajectories are written as they end, so a stopped job continues where it left off when run again with the same settings.
+    Several jobs can run the same model, prompt and split at once: each takes the samples no other job is running, and they append to the same files one at a time.
 
 Run Instructions:
     python main.py run --model qwen3-8b-think --prompt B
     python main.py run --dry-run --limit 3
+    The same command started in several jobs shares the work between them.
 
 Generates:
     results/<model>/<split>_prompt<P>_att<N>_card_tok<M>[_think<T>][_fix<R>][_fball].jsonl - one line per trajectory: verdict, every attempt, the conversation
     results/<model>/<same name>.tokens.jsonl.gz - prompt and output token ids per attempt, for activation replay
-    results/<model>/<same name>.validity.json - the checks on the split and the run manifest
+    results/<model>/<same name>.validity.json - the checks on the split, the run manifest, and the jobs that added rows
+    results/<model>/<same name>.lock, results/<model>/locks/ - lock files, empty; they only matter while jobs run
 """
 import gzip
 import hashlib
@@ -22,8 +25,9 @@ import platform
 import subprocess
 import sys
 import time
-from collections import Counter
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 
 import config
@@ -297,8 +301,8 @@ def sidecar(path, suffix):
 
 
 def load_results(path, repair=False):
-    """Rows saved in a results file; a half-written line is skipped. With repair=True (only the run, which holds the
-    file's lock) a half-written last line from a killed job is also removed from the file."""
+    """Rows saved in a results file; a half-written line is skipped. With repair=True (only the run, while it holds the
+    file's write lock) a half-written last line from a killed job is also removed from the file."""
     if not path.exists():
         return []
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -309,8 +313,15 @@ def load_results(path, repair=False):
         except json.JSONDecodeError:
             pass
     if repair and len(good) != len([l for l in lines if l.strip()]):
-        path.write_text("".join(json.dumps(r) + "\n" for r in good), encoding="utf-8")
+        replace_text(path, "".join(json.dumps(r) + "\n" for r in good))
     return good
+
+
+def replace_text(path, text):
+    """Write the file in one step: a reader sees the old content or the new, never half of it."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
 
 
 def load_tokens(path):
@@ -333,28 +344,94 @@ def load_tokens(path):
 
 def write_trajectory(path, traj, engine):
     """Append the trajectory to its results and tokens files, then free its memory."""
-    with path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(traj.result(engine)) + "\n")
-    with gzip.open(sidecar(path, ".tokens.jsonl.gz"), "at", encoding="utf-8") as f:
-        f.write(json.dumps({"task_id": traj.row["task_id"], "sample": traj.sample, "split": traj.split,
-                            "attempts": traj.tokens}) + "\n")
+    row = json.dumps(traj.result(engine)) + "\n"
+    tokens = json.dumps({"task_id": traj.row["task_id"], "sample": traj.sample, "split": traj.split,
+                         "attempts": traj.tokens}) + "\n"
+    append_together(path, [(path, row.encode("utf-8")),
+                           (sidecar(path, ".tokens.jsonl.gz"), gzip.compress(tokens.encode("utf-8")))])
     traj.release()
+
+
+# Locks: several jobs can work on one results file at the same time
+
+def lock_path(path, name):
+    """A lock file of a results file, in the locks/ folder beside it."""
+    folder = path.parent / "locks"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / (path.name[: -len(".jsonl")] + f".{name}.lock")
+
+
+def try_lock(path, shared=False):
+    """Open a lock file and hold its lock until the file is closed (or the job dies). None when another job holds it."""
+    import fcntl  # Linux only; runs happen on Unity
+
+    f = open(path, "a+")
+    try:
+        fcntl.flock(f, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
+    except (BlockingIOError, PermissionError):  # a network drive may report a held lock as "permission denied"
+        f.close()
+        return None
+    return f
+
+
+@contextmanager
+def write_lock(path):
+    """Hold the results file's write lock, waiting for it: jobs sharing the file change it one at a time.
+    The lock file holds the sizes the files had before an append and is emptied after it, so an append that a killed job
+    left half done is cut off here before anyone writes after it."""
+    import fcntl
+
+    with open(lock_path(path, "write"), "a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        lock.seek(0)
+        try:
+            sizes = json.loads(lock.read() or "{}")
+        except json.JSONDecodeError:  # the note itself was cut short: nothing had been appended yet
+            sizes = {}
+        for name, size in sizes.items():
+            if (path.parent / name).exists():
+                with open(path.parent / name, "ab") as f:
+                    if os.fstat(f.fileno()).st_size > size:
+                        os.ftruncate(f.fileno(), size)
+        lock.seek(0)
+        lock.truncate()
+        yield lock
+
+
+def append_together(path, pieces):
+    """Append bytes to several files of one results file as a single step. pieces: (file, bytes) pairs."""
+    with write_lock(path) as lock:
+        files = [open(f, "ab") for f, _ in pieces]
+        try:
+            lock.write(json.dumps({f.name: os.fstat(h.fileno()).st_size for (f, _), h in zip(pieces, files)}))
+            lock.flush()
+            os.fsync(lock.fileno())
+            for (_, data), h in zip(pieces, files):
+                h.write(data)
+                h.flush()
+                os.fsync(h.fileno())
+        finally:
+            for h in files:
+                h.close()
+        lock.seek(0)
+        lock.truncate()
 
 
 # The loop
 
-def advance(trajs, engine, on_done, log=lambda *_: None):
-    """Run trajectories to the end, one round of replies at a time. on_done(traj) is called as each one ends."""
+def advance(trajs, engine, on_done, log=lambda *_: None, refill=None):
+    """Run trajectories to the end, one round of replies at a time. on_done(traj) is called as each one ends.
+    refill(n), when given, is called before every round with the number still running and returns trajectories to add."""
     renderer = engine.renderer
     n_done = Counter()
     with ThreadPoolExecutor(max_workers=config.TEST_WORKERS) as pool:
         round_no = 0
         while True:  # every trajectory ends at MAX_ATTEMPTS counted attempts, a pass, or a full context
-            round_no += 1
+            trajs = [t for t in trajs if not t.done]
+            if refill:
+                trajs += refill(len(trajs))
             active, reqs = [], []
             for t in trajs:
-                if t.done:
-                    continue
                 r = t.next_request(renderer)
                 if r is None:
                     on_done(t)
@@ -363,7 +440,10 @@ def advance(trajs, engine, on_done, log=lambda *_: None):
                 active.append(t)
                 reqs.append(r)
             if not active:
+                if trajs:  # all of them ended on a full context: see whether there are more to start
+                    continue
                 break
+            round_no += 1
             t0 = time.time()
             gens = models.generate_replies(engine, reqs)
             gen_s = time.time() - t0
@@ -434,13 +514,13 @@ def counts_line(split, rows):
 
 
 def run(dry_run=False, log=print):
-    import fcntl  # Linux only; runs happen on Unity
-
     profile = models.get(config.MODEL)
     if config.PROMPT not in benchmark.PROMPTS:
         raise SystemExit(f"unknown PROMPT {config.PROMPT!r}, expected one of {benchmark.PROMPTS}")
     if config.FEEDBACK not in ("first", "all"):
         raise SystemExit(f"unknown FEEDBACK {config.FEEDBACK!r}, expected first or all")
+    if config.BATCH_TRAJECTORIES < 1:
+        raise SystemExit("BATCH_TRAJECTORIES (--batch) must be at least 1")
     cfg = settings(profile)
     samples = range(config.SAMPLE_START, config.SAMPLE_START + config.SAMPLES)
     log(f"[run] {profile.key} ({profile.hf_id}, {profile.variant}) " + json.dumps(cfg)
@@ -449,8 +529,8 @@ def run(dry_run=False, log=print):
         log(f"[run] note: {profile.notes}")
     log(f"[run] sandbox preflight ok ({sandbox.preflight():.2f}s per test run)")
 
-    # 1. Every split: lock its file, check its settings, list what is left to run.
-    cells = {}
+    # 1. Every split: check the settings of the rows already saved, and list its samples.
+    cells, free = {}, []  # free: (split, sample) pairs this job has not taken yet
     for split in config.SPLITS:
         rows = benchmark.load_rows(split, config.LIMIT)
         path = results_path(split, profile, dry_run=dry_run)
@@ -458,76 +538,125 @@ def run(dry_run=False, log=print):
         if dry_run:
             for p in (path, sidecar(path, ".tokens.jsonl.gz"), sidecar(path, ".validity.json")):
                 p.unlink(missing_ok=True)
-        lock = open(sidecar(path, ".lock"), "w")
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SystemExit(f"another job is writing {path}")
-        existing = load_results(path, repair=True)
+        # A job started before samples had their own locks holds this lock alone and appends without the write lock.
+        whole_file = try_lock(sidecar(path, ".lock"), shared=True)
+        if whole_file is None:
+            log(f"[run] {split}: skipped, a job started with the earlier code is writing {path}")
+            continue
+        with write_lock(path):
+            existing = load_results(path, repair=True)
         stale = [r for r in existing if not same_settings(r, cfg)]
         if stale:
             raise SystemExit(f"{path} holds {len(stale)} row(s) with other settings; move it away or restore them")
         done = {(r["task_id"], r["sample"]) for r in existing}
-        todo = [(row, s) for s in samples for row in rows if (row["task_id"], s) not in done]
-        cells[split] = {"rows": rows, "path": path, "lock": lock, "todo": todo, "new": []}
-        log(f"[run] {split}: {len(rows)} tasks x {len(samples)} samples, {len(rows) * len(samples) - len(todo)} done, "
-            f"{len(todo)} to run -> {path}")
+        left = sum((row["task_id"], s) not in done for s in samples for row in rows)
+        cells[split] = {"rows": rows, "path": path, "whole_file": whole_file, "claims": {}, "new": []}
+        free += [(split, s) for s in samples]
+        log(f"[run] {split}: {len(rows)} tasks x {len(samples)} samples, {len(rows) * len(samples) - left} done, "
+            f"{left} left -> {path}")
 
-    # 2. All splits advance together, so every round keeps the GPU as full as possible.
+    # 2. One pool of BATCH_TRAJECTORIES trajectories across the splits, topped up before every round so the GPU stays
+    # as full as possible. A sample is taken (its lock held) when the pool needs more; one that another job is running
+    # is passed over and asked for again later.
+    waiting = deque()  # (split, row, sample) of the samples taken, not started yet
+
+    def take_sample():
+        """The trajectories left to run in the next sample no other job holds; None when there is no such sample."""
+        for split, s in list(free):
+            c = cells[split]
+            claim = try_lock(lock_path(c["path"], f"s{s}"))
+            if claim is None:
+                continue
+            free.remove((split, s))
+            c["claims"][s] = claim
+            with write_lock(c["path"]):  # read now: the job that last held the sample may have added rows
+                done = {(r["task_id"], r["sample"]) for r in load_results(c["path"])}
+            left = [(split, row, s) for row in c["rows"] if (row["task_id"], s) not in done]
+            if left:
+                log(f"  {split} sample {s}: {len(left)} trajectories to run")
+                return left
+        return None
+
+    def refill(running):
+        room = config.BATCH_TRAJECTORIES - running
+        while len(waiting) < room:
+            left = take_sample()
+            if left is None:
+                break
+            waiting.extend(left)
+        started = [Trajectory(row, split, s, profile)
+                   for split, row, s in [waiting.popleft() for _ in range(min(room, len(waiting)))]]
+        for t in started:
+            cells[t.split]["new"].append(t)
+        return started
+
     engine = None
-    todo = [(split, row, s) for split, c in cells.items() for row, s in c["todo"]]
-    if todo:
+    first = refill(0)
+    if first:
         engine = models.make_engine(profile, dry_run)
-        size = config.BATCH_TRAJECTORIES
-        for i in range(0, len(todo), size):
-            chunk = [Trajectory(row, split, s, profile) for split, row, s in todo[i:i + size]]
-            log(f"\n  batch {i // size + 1}/{(len(todo) + size - 1) // size}: {len(chunk)} trajectories")
-            advance(chunk, engine, on_done=lambda t: write_trajectory(cells[t.split]["path"], t, engine), log=log)
-            for t in chunk:
-                cells[t.split]["new"].append(t)
+        log("")
+        advance(first, engine, on_done=lambda t: write_trajectory(cells[t.split]["path"], t, engine), log=log, refill=refill)
+    elif free:
+        log("[run] nothing to run here: every sample left is held by another job")
 
-    # 3. Every split that ran: determinism check, validity checks, manifest.
+    # 3. Every split: determinism check on what this job ran, validity checks on the whole file, manifest.
     gen_cfg = models.generation_config(engine.path) if engine and not dry_run else {}
     mismatch = models.card_mismatches(profile, gen_cfg) if profile.chat_kwargs.get("enable_thinking", True) else []
     if mismatch:
         log("[run] WARN sampling differs from the checkpoint's generation_config.json: " + "; ".join(mismatch))
     statuses, lines = {}, []
     for split, c in cells.items():
-        rows, path = c["rows"], c["path"]
+        rows, path, new = c["rows"], c["path"], c["new"]
         validity = sidecar(path, ".validity.json")
         task_ids = {row["task_id"] for row in rows}
-        results = [r for r in load_results(path, repair=True) if r["sample"] in samples and r["task_id"] in task_ids]
-        if c["new"] or not validity.exists():
-            det = determinism_check(engine, c["new"], config.DETERMINISM_CHECKS) \
-                if c["new"] and config.DETERMINISM_CHECKS and not dry_run else None
-            expected = [(row["task_id"], s) for row in rows for s in samples]
-            status, checks = cell_checks(results, expected, cfg, det, reasoning_expected=models.thinks(profile) and not dry_run)
-            man = manifest({
-                "model": profile.key, "hf_id": profile.hf_id,
-                # engine is None when a requeued job finds the split already run; the rows still say where it came from
-                "model_path": getattr(engine, "path", None) or next((r.get("model_path") for r in results), None),
-                "tokenizer_class": type(engine.tok).__name__ if engine else None,
-                "decoded_by_harness": getattr(engine, "own_decode", None),
-                "tensor_parallel": getattr(engine, "gpus", None),
-                "settings": cfg, "dataset_file": str(benchmark.split_path(split)),
-                "dataset_sha256": benchmark.file_sha256(benchmark.split_path(split)),
-                "chat_template_sha256": engine.renderer.template_sha256 if engine else None,
-                "first_prompt_sha256": sorted({r["first_prompt_sha256"] for r in results if r.get("first_prompt_sha256")})[:3],
-                "generation_config": gen_cfg, "card_mismatches": mismatch, "determinism": det,
-                "excluded": sorted(benchmark.skipped_ids(split) & {r["task_id"] for r in benchmark.load_rows(split, exclude=False)}),
-            })
-            validity.write_text(json.dumps({"status": status, "checks": checks, "manifest": man}, indent=2, default=str),
-                                encoding="utf-8")
-        else:  # nothing new ran on this split: keep the checks of the job that ran it
-            saved = json.loads(validity.read_text(encoding="utf-8"))
-            status, checks = saved["status"], saved["checks"]
+        det = determinism_check(engine, new, config.DETERMINISM_CHECKS) \
+            if new and config.DETERMINISM_CHECKS and not dry_run else None
+        with write_lock(path):  # jobs finishing together check and write one after the other
+            results = [r for r in load_results(path) if r["task_id"] in task_ids]
+            saved = json.loads(validity.read_text(encoding="utf-8")) if validity.exists() else {}
+            man, jobs = saved.get("manifest"), saved.get("jobs")
+            if jobs is None:  # written before jobs shared files: the manifest describes the one job
+                jobs = [job_note(man, None, man.get("determinism"))] if man else []
+            if new or not man:
+                man = manifest({
+                    "model": profile.key, "hf_id": profile.hf_id,
+                    # engine is None when the job finds the split already run; the rows still say where it came from
+                    "model_path": getattr(engine, "path", None) or next((r.get("model_path") for r in results), None),
+                    "tokenizer_class": type(engine.tok).__name__ if engine else None,
+                    "decoded_by_harness": getattr(engine, "own_decode", None),
+                    "tensor_parallel": getattr(engine, "gpus", None),
+                    "settings": cfg, "dataset_file": str(benchmark.split_path(split)),
+                    "dataset_sha256": benchmark.file_sha256(benchmark.split_path(split)),
+                    "chat_template_sha256": engine.renderer.template_sha256 if engine else None,
+                    "first_prompt_sha256": sorted({r["first_prompt_sha256"] for r in results if r.get("first_prompt_sha256")})[:3],
+                    "generation_config": gen_cfg, "card_mismatches": mismatch, "determinism": det,
+                    "excluded": sorted(benchmark.skipped_ids(split) & {r["task_id"] for r in benchmark.load_rows(split, exclude=False)}),
+                })
+            if new:
+                jobs = jobs + [job_note(man, len(new), det)]
+            # Every sample the file holds has to be complete, also the ones other jobs ran or are running.
+            in_file = sorted(set(samples) | {r["sample"] for r in results})
+            expected = [(row["task_id"], s) for row in rows for s in in_file]
+            status, checks = cell_checks(results, expected, cfg, merged_determinism(jobs),
+                                         reasoning_expected=models.thinks(profile) and not dry_run)
+            unfinished = sorted({s for _, s in set(expected) - {(r["task_id"], r["sample"]) for r in results}})
+            if (unfinished and not set(unfinished) & set(c["claims"])
+                    and {chk["check"] for chk in checks if chk["status"] == "FAIL"} == {ALL_WRITTEN}):
+                status = INCOMPLETE
+            record = json.loads(json.dumps({"status": status, "checks": checks, "manifest": man, "jobs": jobs}, default=str))
+            if new or record != saved:  # a job that added nothing and found nothing changed leaves the file as it is
+                replace_text(validity, json.dumps(record, indent=2))
         log(f"\n[validity] {split}: {status}")
+        if status == INCOMPLETE:
+            log(f"  sample(s) {', '.join(map(str, unfinished))} are not finished and belong to other jobs; "
+                "the job that finishes last writes the final checks")
         for chk in checks:
-            if chk["status"] != "PASS":
+            if chk["status"] != "PASS" and not (status == INCOMPLETE and chk["check"] == ALL_WRITTEN):
                 log(f"  {chk['status']}: {chk['check']} = {chk['value']} (rule: {chk['rule']})")
         statuses[split] = status
         lines.append(counts_line(split, results))
-        c["lock"].close()
+        for lock in [c["whole_file"], *c["claims"].values()]:
+            lock.close()
 
     log("\n[run] summary")
     for line in lines:
@@ -540,6 +669,9 @@ def run(dry_run=False, log=print):
 TRUNCATION_WARN = 0.10
 NO_CODE_WARN = 0.10
 TIMEOUT_WARN = 0.05
+ALL_WRITTEN = "all expected trajectories written"
+# Status of a split whose only failed check is ALL_WRITTEN and whose missing samples belong to other jobs.
+INCOMPLETE = "INCOMPLETE"
 
 
 def check(name, ok, value, rule, level="FAIL"):
@@ -562,7 +694,7 @@ def cell_checks(results, expected_keys, cfg, determinism=None, reasoning_expecte
     timed_out = sum(bool(a["timed_out"]) for a in attempts) / na
     ctx = sum(r.get("stop_reason") == "context_full" for r in results)
     checks = [
-        check("all expected trajectories written", not missing, len(missing), "0 missing (task, sample) pairs"),
+        check(ALL_WRITTEN, not missing, len(missing), "0 missing (task, sample) pairs"),
         check("no duplicate trajectories", not dups, len(dups), "0 duplicates"),
         check("one setting per file", all(same_settings(r, cfg) for r in results),
               sum(not same_settings(r, cfg) for r in results), "every row has the current settings"),
@@ -594,6 +726,22 @@ def cell_checks(results, expected_keys, cfg, determinism=None, reasoning_expecte
     levels = {c["status"] for c in checks}
     status = "FAIL" if "FAIL" in levels else "WARN" if "WARN" in levels else "PASS"
     return status, checks
+
+
+def job_note(man, trajectories, determinism):
+    """One job that added rows to a split, for the validity file: where it ran and what its determinism check found."""
+    env = man.get("env") or {}
+    return {"job": env.get("SLURM_JOB_ID"), "node": env.get("SLURM_JOB_NODELIST"), "gpu": man.get("gpu"),
+            "git_sha": man.get("git_sha"), "trajectories": trajectories, "determinism": determinism}
+
+
+def merged_determinism(jobs):
+    """The determinism checks of every job that added rows, as one; None when none of them ran the check."""
+    parts = [j["determinism"] for j in jobs if j.get("determinism")]
+    if not parts:
+        return None
+    return {"checked": sum(d["checked"] for d in parts), "matched": sum(d["matched"] for d in parts),
+            "mismatched": [key for d in parts for key in d["mismatched"]]}
 
 
 def package_version(name):
