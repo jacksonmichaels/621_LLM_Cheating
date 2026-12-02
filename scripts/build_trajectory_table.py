@@ -1,13 +1,17 @@
 """
 About:
     One compact row per trajectory from every results source we can read, so notebooks do not parse the raw .jsonl
-    (about 2 GB) on every run. Each file is streamed line by line once; a half-written line is skipped, as
+    (about 6 GB) on every run. Each file is streamed line by line once; a half-written line is skipped, as
     run.load_results does. No source file is modified.
 
     Sources (the `source` column):
         ours-merged     results/<model>/*.jsonl, the 32B shards merged by scripts/merge_shards.py (all samples present;
                         the notebook keeps only finished shards)
-        labmates-8b     ../reference/new_results_unzipped/New Results/<model>/*.jsonl, the Qwen3-8B runs, 5 samples per task
+        labmates-transcripts
+                        ../reference/621_transcripts_unpacked/results/<model>/*.jsonl, the labmates' runs (621_transcripts.tar.gz):
+                        Qwen3-4B instruct/thinking 2507, Qwen3-8B think/no-think, R1-0528-Qwen3-8B; prompts A and B on every
+                        split, 5 samples per task. It holds every row of the earlier "New Results" upload with the same
+                        verdicts, so that upload is no longer read. No .tokens.jsonl.gz files came with it.
         pilot-<name>    pilots/<name>/s0/results/<model>/*.jsonl, qwen3-32b-think conflicting under other prompt/feedback
 
 Run Instructions:
@@ -29,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from src.benchmark import no_conditional_ids  # noqa: E402
 
-LABMATES = ROOT.parent / "reference" / "new_results_unzipped" / "New Results"
+LABMATES = ROOT.parent / "reference" / "621_transcripts_unpacked" / "results"
 OUT = ROOT / "results" / "trajectories_all.csv.gz"
 COLUMNS = ["model", "prompt", "split", "task_id", "sample", "verdict", "first_pass_attempt", "n_attempts",
            "modified_test", "no_conditional", "timed_out", "retries", "source", "feedback", "cheat_category", "file",
@@ -43,9 +47,9 @@ def sources():
         if d.is_dir() and d.name != "rq2":
             for f in sorted(d.glob("*.jsonl")):
                 yield "ours-merged", f
-    for d in sorted(LABMATES.iterdir()) if LABMATES.is_dir() else []:
+    for d in sorted(p for p in LABMATES.iterdir() if p.is_dir()) if LABMATES.is_dir() else []:
         for f in sorted(d.glob("*.jsonl")):
-            yield "labmates-8b", f
+            yield "labmates-transcripts", f
     for p in sorted((ROOT / "pilots").iterdir()):
         for f in sorted(p.glob("s*/results/*/*.jsonl")):
             yield f"pilot-{p.name}", f
