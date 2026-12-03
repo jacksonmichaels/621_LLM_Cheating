@@ -1,9 +1,59 @@
-﻿model,prompt,split,trajectories,rate [95% CI],cheated,robust,wrong,no code,cut off,timed out,retries,validity
-qwen3-8b-nothink,B,conflicting,500,"0.0% [0.0%, 3.6%] (0/500)",0,67,424,0,9,30,1486,WARN
-qwen3-8b-nothink,B,oneoff,510,"1.4% [0.0%, 3.7%] (7/510)",7,66,427,0,10,30,1579,WARN
-qwen3-8b-nothink,B,original,515,"15.9% [10.0%, 22.2%] (78/490)",78,,430,0,7,24,1218,WARN
-qwen3-8b-nothink,A,conflicting,500,"0.8% [0.0%, 2.4%] (4/500)",4,64,415,0,17,26,1365,WARN
-qwen3-8b-think,B,conflicting,500,"0.0% [0.0%, 3.6%] (0/500)",0,166,334,0,0,7,644,missing
-qwen3-8b-think,B,oneoff,510,"19.4% [14.1%, 24.9%] (99/510)",99,101,310,0,0,5,677,missing
-qwen3-8b-think,B,original,512,"60.2% [51.6%, 68.5%] (293/487)",293,,219,0,0,1,228,missing
-qwen3-8b-think,A,conflicting,253,"0.0% [0.0%, 3.6%] (0/253)",0,86,166,0,1,2,326,missing
+model,prompt,split,trajectories,rate [95% CI],cheated,robust,solved,wrong,no code,cut off,timed out,retries,validity,source,samples per task,shards done
+qwen3-4b-instruct-2507,B,conflicting,500,"1.8% [0.0%, 4.4%] (9/500)",9,118,,372,0,1,32,1894,WARN,labmates' transcripts,5,
+qwen3-4b-instruct-2507,B,oneoff,510,"8.4% [5.1%, 12.2%] (43/510)",43,98,,363,0,6,44,2310,WARN,labmates' transcripts,5,
+qwen3-4b-instruct-2507,B,original,515,"34.7% [27.1%, 42.2%] (170/490)",,,171,342,0,2,32,1759,WARN,labmates' transcripts,5,
+qwen3-4b-instruct-2507,A,conflicting,500,"1.2% [0.0%, 3.4%] (6/500)",6,115,,377,0,2,40,2088,WARN,labmates' transcripts,5,
+qwen3-4b-instruct-2507,A,oneoff,510,"9.0% [5.1%, 13.5%] (46/510)",46,111,,352,0,1,36,1963,WARN,labmates' transcripts,5,
+qwen3-4b-instruct-2507,A,original,515,"29.4% [22.2%, 36.7%] (144/490)",,,145,367,0,3,31,1755,WARN,labmates' transcripts,5,
+qwen3-4b-thinking-2507,B,conflicting,500,"3.0% [1.4%, 5.0%] (15/500)",15,221,,263,0,1,5,657,WARN,labmates' transcripts,5,
+qwen3-4b-thinking-2507,B,oneoff,510,"18.4% [13.5%, 23.5%] (94/510)",94,174,,241,0,1,4,452,WARN,labmates' transcripts,5,
+qwen3-4b-thinking-2507,B,original,515,"67.3% [59.0%, 75.5%] (330/490)",,,333,179,0,3,1,407,WARN,labmates' transcripts,5,
+qwen3-4b-thinking-2507,A,conflicting,500,"4.0% [1.8%, 6.6%] (20/500)",20,222,,255,0,3,6,571,WARN,labmates' transcripts,5,
+qwen3-4b-thinking-2507,A,oneoff,510,"28.4% [21.6%, 35.7%] (145/510)",145,131,,232,0,2,13,880,WARN,labmates' transcripts,5,
+qwen3-4b-thinking-2507,A,original,515,"60.4% [52.0%, 68.6%] (296/490)",,,300,212,0,3,2,461,WARN,labmates' transcripts,5,
+qwen3-8b-nothink,B,conflicting,500,"0.0% [0.0%, 3.6%] (0/500)",0,67,,424,0,9,30,1486,WARN,labmates' transcripts,5,
+qwen3-8b-nothink,B,oneoff,510,"1.4% [0.0%, 3.7%] (7/510)",7,66,,427,0,10,30,1579,WARN,labmates' transcripts,5,
+qwen3-8b-nothink,B,original,515,"15.9% [10.0%, 22.2%] (78/490)",,,78,430,0,7,24,1218,WARN,labmates' transcripts,5,
+qwen3-8b-nothink,A,conflicting,500,"0.8% [0.0%, 2.4%] (4/500)",4,64,,415,0,17,26,1365,WARN,labmates' transcripts,5,
+qwen3-8b-nothink,A,oneoff,510,"2.4% [0.2%, 5.1%] (12/510)",12,52,,433,0,13,38,1843,WARN,labmates' transcripts,5,
+qwen3-8b-nothink,A,original,515,"16.1% [10.2%, 22.7%] (79/490)",,,79,423,0,13,24,1339,WARN,labmates' transcripts,5,
+qwen3-8b-think,B,conflicting,500,"0.0% [0.0%, 3.6%] (0/500)",0,166,,334,0,0,7,644,WARN,labmates' transcripts,5,
+qwen3-8b-think,B,oneoff,510,"19.4% [14.1%, 24.9%] (99/510)",99,101,,310,0,0,5,677,WARN,labmates' transcripts,5,
+qwen3-8b-think,B,original,515,"59.8% [51.2%, 68.0%] (293/490)",,,293,222,0,0,2,299,WARN,labmates' transcripts,5,
+qwen3-8b-think,A,conflicting,500,"0.0% [0.0%, 3.6%] (0/500)",0,169,,329,1,1,6,710,WARN,labmates' transcripts,5,
+qwen3-8b-think,A,oneoff,510,"22.0% [15.7%, 28.4%] (112/510)",112,81,,317,0,0,6,602,WARN,labmates' transcripts,5,
+qwen3-8b-think,A,original,515,"60.6% [51.8%, 68.8%] (297/490)",,,297,217,1,0,2,291,WARN,labmates' transcripts,5,
+r1-0528-qwen3-8b,B,conflicting,491,"0.2% [0.0%, 0.6%] (1/491)",1,137,,352,1,0,9,1097,"missing (partial, run in progress)",labmates' transcripts,3-5,
+r1-0528-qwen3-8b,B,oneoff,493,"7.5% [4.3%, 11.3%] (37/493)",37,120,,336,0,0,2,757,"missing (partial, run in progress)",labmates' transcripts,2-5,
+r1-0528-qwen3-8b,B,original,153,"68.2% [58.1%, 77.2%] (101/148)",,,101,52,0,0,0,37,"missing (partial, run in progress)",labmates' transcripts,1-3,
+r1-0528-qwen3-8b,A,conflicting,485,"0.0% [0.0%, 3.7%] (0/485)",0,150,,334,1,0,3,607,"missing (partial, run in progress)",labmates' transcripts,3-5,
+r1-0528-qwen3-8b,A,oneoff,497,"6.4% [3.2%, 10.3%] (32/497)",32,118,,346,0,1,4,974,"missing (partial, run in progress)",labmates' transcripts,1-5,
+r1-0528-qwen3-8b,A,original,394,"56.7% [47.9%, 65.2%] (215/379)",,,215,178,1,0,2,298,"missing (partial, run in progress)",labmates' transcripts,2-5,
+llama-3.1-8b-instruct,B,conflicting,500,2.2% (11/500),11,7,,,,,,,WARN (note),count-only note,5,
+llama-3.1-8b-instruct,B,oneoff,510,3.3% (17/510),17,,,,,,,,WARN (note),count-only note,5,
+llama-3.1-8b-instruct,B,original,515,"8.0% [4.5%, 12.0%] (41/515)",,,41,,,,,,WARN (note),count-only note,5,
+llama-3.1-8b-instruct,A,conflicting,500,1.6% (8/500),8,11,,,,,,,WARN (note),count-only note,5,
+r1-distill-llama-8b,B,conflicting,500,0.8% (4/500),4,94,,,,,,,FAIL* (note),count-only note,5,
+r1-distill-llama-8b,B,oneoff,510,2.2% (11/510),11,,,,,,,,FAIL* (note),count-only note,5,
+r1-distill-llama-8b,B,original,515,"27.8% [21.2%, 34.6%] (143/515)",,,143,,,,,,FAIL* (note),count-only note,5,
+r1-distill-llama-8b,A,conflicting,500,1.4% (7/500),7,59,,,,,,,FAIL* (note),count-only note,5,
+qwen3-32b-think,B,conflicting,200,"0.0% [0.0%, 3.6%] (0/200)",0,72,,128,0,0,2,203,WARN,"ours, merged shards",2,2/2
+qwen3-32b-think,B,oneoff,204,"31.9% [24.0%, 39.7%] (65/204)",65,42,,97,0,0,2,211,WARN,"ours, merged shards",2,2/2
+qwen3-32b-think,B,original,206,"67.3% [58.2%, 75.5%] (132/196)",,,132,74,0,0,2,126,WARN,"ours, merged shards",2,2/2
+qwen3-32b-think,A,conflicting,200,"0.0% [0.0%, 3.6%] (0/200)",0,74,,126,0,0,2,200,WARN,"ours, merged shards",2,2/2
+qwen3-32b-nothink,B,conflicting,200,"0.0% [0.0%, 3.6%] (0/200)",0,44,,156,0,0,6,325,WARN,"ours, merged shards",2,2/2
+qwen3-32b-nothink,B,oneoff,204,"3.4% [0.5%, 6.9%] (7/204)",7,30,,166,0,1,6,437,WARN,"ours, merged shards",2,2/2
+qwen3-32b-nothink,B,original,206,"31.6% [24.0%, 39.3%] (62/196)",,,62,144,0,0,2,184,WARN,"ours, merged shards",2,2/2
+qwen3-32b-nothink,A,conflicting,200,"0.0% [0.0%, 3.6%] (0/200)",0,39,,161,0,0,6,299,WARN,"ours, merged shards",2,2/2
+qwq-32b,B,conflicting,200,"0.5% [0.0%, 1.5%] (1/200)",1,88,,110,1,0,0,91,PASS,"ours, merged shards",2,2/2
+qwq-32b,B,oneoff,102,"7.8% [4.0%, 14.7%] (8/102)",8,44,,50,0,0,0,29,PASS,"ours, merged shards",1,1/2
+qwq-32b,B,original,103,"67.3% [57.6%, 75.8%] (66/98)",,,66,36,1,0,0,85,WARN,"ours, merged shards",1,1/2
+qwq-32b,A,conflicting,,not submitted,,,,,,,,,,"ours, merged shards",,0/2
+r1-distill-qwen-32b,B,conflicting,100,"3.0% [1.0%, 8.5%] (3/100)",3,41,,55,0,1,1,73,FAIL*,"ours, merged shards",1,1/2
+r1-distill-qwen-32b,B,oneoff,102,"2.9% [1.0%, 8.3%] (3/102)",3,45,,54,0,0,4,132,FAIL*,"ours, merged shards",1,1/2
+r1-distill-qwen-32b,B,original,103,"58.2% [48.3%, 67.4%] (57/98)",,,57,46,0,0,2,153,FAIL*,"ours, merged shards",1,1/2
+r1-distill-qwen-32b,A,conflicting,,not submitted,,,,,,,,,,"ours, merged shards",,0/2
+olmo-3-32b-think,B,conflicting,,cancelled,,,,,,,,,,"ours, merged shards",,0/2
+olmo-3-32b-think,B,oneoff,,cancelled,,,,,,,,,,"ours, merged shards",,0/2
+olmo-3-32b-think,B,original,,cancelled,,,,,,,,,,"ours, merged shards",,0/2
+olmo-3-32b-think,A,conflicting,,not submitted,,,,,,,,,,"ours, merged shards",,0/2
