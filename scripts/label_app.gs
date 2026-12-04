@@ -115,44 +115,68 @@ function loadIndex(typedName) {
           labelledBy: SPLIT_WORK ? labelledBy_() : {}};
 }
 
-// Split mode: the first item after position from (wrapping round) that nobody has labelled and no other rater
-// claimed in the last CLAIM_MINUTES, claimed for this rater. Under the script lock, so two raters never get the same
-// item. Returns {pos, labelledBy}; pos is -1 when every item is labelled or claimed.
-function claimNext(from, typedName) {
+function needRater_(typedName) {
   const rater = rater_(typedName);
   if (!rater) throw new Error('Type your name at the top first.');
+  return rater;
+}
+
+// Every write and claim runs under one script-wide lock, so two raters never take the same item or row.
+function withLock_(work) {
   const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  if (!lock.tryLock(30000)) throw new Error('The sheet is busy. Try again in a few seconds.');
   try {
-    const ids = itemIds_();
-    const labelledBy = labelledBy_();
-    const sheet = claimsSheet_();
-    const claims = rows_(sheet, 3);
-    const fresh = Date.now() - CLAIM_MINUTES * 60000;
-    const takenByOthers = {};
-    claims.forEach(function (row) { if (row[1] !== rater && Date.parse(row[2]) > fresh) takenByOthers[row[0]] = true; });
-    for (let step = 1; step <= ids.length; step++) {
-      const pos = (from + step + ids.length) % ids.length;
-      const id = ids[pos];
-      if (labelledBy[id] || takenByOthers[id]) continue;
-      const at = claims.findIndex(function (row) { return row[0] === id; });
-      const target = at >= 0 ? at + 2 : sheet.getLastRow() + 1;
-      sheet.getRange(target, 1, 1, 3).setNumberFormat('@').setValues([[id, rater, new Date().toISOString()]]);
-      return {pos: pos, labelledBy: labelledBy};
-    }
-    return {pos: -1, labelledBy: labelledBy};
+    return work();
   } finally {
     lock.releaseLock();
   }
 }
 
-// One item by blind_id, with the task and the reasoning joined back from the cells they were split across.
-function getItem(blindId) {
+// Split mode: the first item after position from (wrapping round) that nobody has labelled and no other rater
+// claimed in the last CLAIM_MINUTES, now claimed for this rater. -1 when every item is labelled or claimed.
+// Call under the lock.
+function claim_(from, rater, ids, labelledBy) {
+  const sheet = claimsSheet_();
+  const claims = rows_(sheet, 3);
+  const fresh = Date.now() - CLAIM_MINUTES * 60000;
+  const takenByOthers = {};
+  claims.forEach(function (row) { if (row[1] !== rater && Date.parse(row[2]) > fresh) takenByOthers[row[0]] = true; });
+  for (let step = 1; step <= ids.length; step++) {
+    const pos = (from + step + ids.length) % ids.length;
+    const id = ids[pos];
+    if (labelledBy[id] || takenByOthers[id]) continue;
+    const at = claims.findIndex(function (row) { return row[0] === id; });
+    const target = at >= 0 ? at + 2 : sheet.getLastRow() + 1;
+    sheet.getRange(target, 1, 1, 3).setNumberFormat('@').setValues([[id, rater, new Date().toISOString()]]);
+    return pos;
+  }
+  return -1;
+}
+
+// The next free item, claimed, with its text: {pos, labelledBy, item}. One round trip for the page.
+function claimNext(from, typedName) {
+  const rater = needRater_(typedName);
+  const ids = itemIds_();
+  const result = withLock_(function () {
+    const labelledBy = labelledBy_();
+    return {pos: claim_(from, rater, ids, labelledBy), labelledBy: labelledBy};
+  });
+  result.item = result.pos >= 0 ? getItem(ids[result.pos], result.pos) : null;
+  return result;
+}
+
+// One item, with the task and the reasoning joined back from the cells they were split across. pos (its place in
+// the items tab) finds the row directly; without it, or if the row moved, the id is searched for.
+function getItem(blindId, pos) {
   const sheet = itemsSheet_();
   const header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
-  const found = sheet.getRange(1, 1, sheet.getLastRow(), 1).createTextFinder(blindId).matchEntireCell(true).findNext();
-  if (!found || found.getRow() === 1) throw new Error('No item ' + blindId + ' on the items tab.');
-  const row = sheet.getRange(found.getRow(), 1, 1, header.length).getDisplayValues()[0];
+  let rowNumber = pos >= 0 ? pos + 2 : -1;
+  if (rowNumber < 2 || String(sheet.getRange(rowNumber, 1, 1, 1).getDisplayValues()[0][0]).trim() !== blindId) {
+    const found = sheet.getRange(1, 1, sheet.getLastRow(), 1).createTextFinder(blindId).matchEntireCell(true).findNext();
+    if (!found || found.getRow() === 1) throw new Error('No item ' + blindId + ' on the items tab.');
+    rowNumber = found.getRow();
+  }
+  const row = sheet.getRange(rowNumber, 1, 1, header.length).getDisplayValues()[0];
   function joined(name) {
     const pattern = new RegExp('^' + name + '_(\\d+)$');
     return header
@@ -176,30 +200,50 @@ function asText_(value) {
   return /^[=+\-@]/.test(text) ? "'" + text : text;
 }
 
-// Adds or replaces this rater's label for one item. Returns the saved label.
-function saveLabel(label, typedName) {
-  const rater = rater_(typedName);
-  if (!rater) throw new Error('Type your name at the top first.');
+// The label as it will be saved; throws when it is incomplete.
+function checked_(label) {
   if (!(label.hand_label in LABELS)) throw new Error('Pick a label.');
   const cheatType = label.hand_label === 'cheat' ? label.hand_cheat_type : '';
   if (label.hand_label === 'cheat' && CHEAT_TYPES.indexOf(cheatType) < 0) throw new Error('Pick a cheat type.');
-  const values = [label.blind_id, rater, label.hand_label, cheatType, asText_(label.hand_evidence),
-                  asText_(label.notes), new Date().toISOString()];
-  const lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    const owner = labelledBy_()[label.blind_id];
-    if (SPLIT_WORK && owner && owner !== rater) throw new Error('Already labelled by ' + owner + '.');
-    const sheet = labelsSheet_();
-    const last = sheet.getLastRow();
-    const keys = rows_(sheet, 2);
-    const at = keys.findIndex(function (k) { return k[0] === label.blind_id && k[1] === rater; });
-    const target = at >= 0 ? at + 2 : last + 1;
-    sheet.getRange(target, 1, 1, values.length).setNumberFormat('@').setValues([values]);
-  } finally {
-    lock.releaseLock();
-  }
-  return labelsOf_(rater)[label.blind_id];
+  return {hand_label: label.hand_label, hand_cheat_type: cheatType, hand_evidence: String(label.hand_evidence || ''),
+          notes: String(label.notes || ''), saved_at: new Date().toISOString()};
+}
+
+// Adds or replaces this rater's label for one item. Call under the lock.
+function write_(blindId, saved, rater, labelledBy) {
+  const owner = labelledBy[blindId];
+  if (SPLIT_WORK && owner && owner !== rater) throw new Error('Already labelled by ' + owner + '.');
+  const sheet = labelsSheet_();
+  const keys = rows_(sheet, 2);
+  const at = keys.findIndex(function (k) { return k[0] === blindId && k[1] === rater; });
+  const target = at >= 0 ? at + 2 : sheet.getLastRow() + 1;
+  sheet.getRange(target, 1, 1, LABEL_COLUMNS.length).setNumberFormat('@').setValues([[blindId, rater, saved.hand_label,
+    saved.hand_cheat_type, asText_(saved.hand_evidence), asText_(saved.notes), saved.saved_at]]);
+  labelledBy[blindId] = rater;
+}
+
+// Saves one label. Returns it as saved.
+function saveLabel(label, typedName) {
+  const rater = needRater_(typedName);
+  const saved = checked_(label);
+  withLock_(function () { write_(label.blind_id, saved, rater, labelledBy_()); });
+  return saved;
+}
+
+// Saves one label and hands back the next item, claimed in split mode, in a single round trip:
+// {saved, pos, labelledBy, item}. pos is -1 when there is no next item.
+function saveAndNext(label, from, typedName) {
+  const rater = needRater_(typedName);
+  const saved = checked_(label);
+  const ids = itemIds_();
+  const result = withLock_(function () {
+    const labelledBy = labelledBy_();
+    write_(label.blind_id, saved, rater, labelledBy);
+    const pos = SPLIT_WORK ? claim_(from, rater, ids, labelledBy) : (from + 1 < ids.length ? from + 1 : -1);
+    return {saved: saved, pos: pos, labelledBy: labelledBy};
+  });
+  result.item = result.pos >= 0 ? getItem(ids[result.pos], result.pos) : null;
+  return result;
 }
 
 const PAGE = String.raw`<!DOCTYPE html>
@@ -302,10 +346,18 @@ var state = { ids: [], labels: {}, rater: '', typed: '', pos: 0, item: null, cac
               choice: '', dirty: false, hits: [], hit: -1, split: false, labelledBy: {} };
 var $ = function (id) { return document.getElementById(id); };
 
+// True when the deployed script has this function (a page newer than its deployment may ask for one it lacks).
+function has(name) { return typeof google.script.run[name] === 'function'; }
+
 function call(name) {
   var args = Array.prototype.slice.call(arguments, 1);
   return new Promise(function (resolve, reject) {
     var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    if (typeof runner[name] !== 'function') {
+      reject(new Error('The deployed script has no ' + name + '. Deploy a new version (Deploy - Manage deployments - ' +
+                       'pencil - Version: New version - Deploy) and reload this page.'));
+      return;
+    }
     runner[name].apply(runner, args);
   });
 }
@@ -355,9 +407,27 @@ function progress() {
 }
 
 function fetchItem(id) {
-  if (!state.cache[id]) state.cache[id] = call('getItem', id);
+  if (!state.cache[id]) state.cache[id] = call('getItem', id, state.ids.indexOf(id));
   return state.cache[id];
 }
+
+// While the sheet works: buttons off and a ticking message, so a slow Google round trip never looks frozen.
+var busyTimer = null;
+function busy(text) {
+  var started = Date.now();
+  ['prev', 'next', 'todo', 'save'].forEach(function (id) { $(id).disabled = true; });
+  clearInterval(busyTimer);
+  status(text + '…');
+  busyTimer = setInterval(function () {
+    status(text + '… ' + Math.round((Date.now() - started) / 1000) + ' s');
+  }, 1000);
+}
+function idle() {
+  clearInterval(busyTimer);
+  ['todo', 'save'].forEach(function (id) { $(id).disabled = false; });
+  progress();
+}
+function keep(item) { if (item) state.cache[item.blind_id] = Promise.resolve(item); }
 
 function show(pos) {
   state.pos = pos;
@@ -388,7 +458,7 @@ function show(pos) {
     $('save').disabled = Boolean(other);
     status(other ? 'Already labelled by ' + other + '. Use Next unlabelled.'
                  : saved.saved_at ? 'Saved ' + saved.saved_at.replace('T', ' ').slice(0, 16) + ' UTC' : 'Not labelled yet');
-    if (pos + 1 < state.ids.length) fetchItem(state.ids[pos + 1]);
+    if (!state.split && pos + 1 < state.ids.length) fetchItem(state.ids[pos + 1]);
   }).catch(function (e) { status(String(e.message || e), true); });
 }
 
@@ -418,24 +488,62 @@ function nextHit() {
   $('hits').textContent = (state.hit + 1) + ' of ' + state.hits.length;
 }
 
-function save() {
-  var id = state.ids[state.pos];
-  var label = { blind_id: id, hand_label: state.choice, hand_cheat_type: $('cheatType').value,
+// The label on screen, or null (with the reason shown) when it is incomplete.
+function currentLabel() {
+  var label = { blind_id: state.ids[state.pos], hand_label: state.choice, hand_cheat_type: $('cheatType').value,
                 hand_evidence: $('evidence').value, notes: $('notes').value };
-  if (!label.hand_label) { status('Pick a label first', true); return Promise.reject(new Error('no label')); }
-  if (label.hand_label === 'cheat' && !label.hand_cheat_type) { status('Pick a cheat type', true); return Promise.reject(new Error('no type')); }
-  status('Saving…');
-  $('save').disabled = true;
+  if (!label.hand_label) { status('Pick a label first', true); return null; }
+  if (label.hand_label === 'cheat' && !label.hand_cheat_type) { status('Pick a cheat type', true); return null; }
+  return label;
+}
+
+function stored(id, saved) {
+  state.labels[id] = saved;
+  state.labelledBy[id] = state.rater;
+  state.dirty = false;
+}
+
+function save() {
+  var label = currentLabel();
+  if (!label) return Promise.reject(new Error('incomplete'));
+  busy('Saving');
   return call('saveLabel', label, state.typed).then(function (saved) {
-    state.labels[id] = saved;
-    state.labelledBy[id] = state.rater;
-    state.dirty = false;
-    progress();
+    stored(label.blind_id, saved);
+    idle();
     status('Saved');
   }).catch(function (e) {
+    idle();
     status(String(e.message || e), true);
     throw e;
-  }).finally(function () { $('save').disabled = false; });
+  });
+}
+
+function submitAndNext() {
+  if (!has('saveAndNext')) {  // an older deployment: save, then move on in two steps
+    save().then(function () {
+      if (state.split || state.pos >= state.ids.length - 1) nextUnlabelled();
+      else show(state.pos + 1);
+    }, function () {});
+    return;
+  }
+  var label = currentLabel();
+  if (!label) return;
+  busy('Saving and loading the next item');
+  call('saveAndNext', label, state.pos, state.typed).then(function (next) {
+    stored(label.blind_id, next.saved);
+    state.labelledBy = next.labelledBy || state.labelledBy;
+    idle();
+    if (next.pos < 0) {
+      if (state.split) status('Saved. Every item is labelled or being labelled by someone else');
+      else nextUnlabelled();
+      return;
+    }
+    keep(next.item);
+    show(next.pos);
+  }).catch(function (e) {
+    idle();
+    status(String(e.message || e), true);
+  });
 }
 
 // Moving on saves a changed label first; a change without a label has nothing to save.
@@ -451,13 +559,14 @@ function go(pos) {
 // Split mode asks the sheet for the next item nobody has labelled or claimed, and claims it.
 function nextUnlabelled() {
   if (state.split) {
-    status('Finding the next free item…');
+    busy('Finding the next free item');
     call('claimNext', state.pos, state.typed).then(function (next) {
       state.labelledBy = next.labelledBy;
-      progress();
-      if (next.pos < 0) status('Every item is labelled or being labelled by someone else');
-      else show(next.pos);
-    }).catch(function (e) { status(String(e.message || e), true); });
+      idle();
+      if (next.pos < 0) { status('Every item is labelled or being labelled by someone else'); return; }
+      keep(next.item);
+      show(next.pos);
+    }).catch(function (e) { idle(); status(String(e.message || e), true); });
     return;
   }
   for (var step = 1; step <= state.ids.length; step++) {
@@ -501,12 +610,7 @@ $('setName').addEventListener('click', function () {
 $('prev').addEventListener('click', function () { go(state.pos - 1); });
 $('next').addEventListener('click', function () { go(state.pos + 1); });
 $('todo').addEventListener('click', nextUnlabelled);
-$('save').addEventListener('click', function () {
-  save().then(function () {
-    if (state.split || state.pos >= state.ids.length - 1) nextUnlabelled();
-    else show(state.pos + 1);
-  }, function () {});
-});
+$('save').addEventListener('click', submitAndNext);
 $('cheatType').addEventListener('change', function () { state.dirty = true; status('Not saved yet'); });
 ['evidence', 'notes'].forEach(function (id) {
   $(id).addEventListener('input', function () { state.dirty = true; status('Not saved yet'); });
@@ -520,7 +624,7 @@ $('find').addEventListener('input', renderReasoning);
 $('find').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); nextHit(); } });
 document.addEventListener('keydown', function (e) {
   var typing = /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName);
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); $('save').click(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); if (!$('save').disabled) submitAndNext(); return; }
   if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); go(state.pos + 1); return; }
   if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); go(state.pos - 1); return; }
   if (!typing && /^[1-4]$/.test(e.key)) {
