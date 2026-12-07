@@ -279,7 +279,7 @@ def llama_server():
 
 def run_args(folder, server, **changes):
     args = dict(folder=str(folder), server=server, context_tokens=16384, max_minutes=0, limit=0, wait_seconds=5,
-                server_pid=None, log_every=1000, model_file=None, module="test-module")
+                server_pid=None, log_every=1000, model_file=None, module="test-module", variant="v1")
     return SimpleNamespace(**dict(args, **changes))
 
 
@@ -309,12 +309,14 @@ def test_run_labels_every_item_and_resumes_and_retries_errors(tmp_path, llama_se
     assert cot_judge.run_main(run_args(tmp_path, llama_server)) == 0 and len(FakeLlamaServer.seen) == 7  # nothing left
 
 
-def test_run_refuses_labels_made_with_another_prompt(tmp_path, llama_server, monkeypatch):
+def test_run_refuses_labels_made_with_another_prompt(tmp_path, llama_server):
     write_items(tmp_path, [fake_item(1), fake_item(2)])
     assert cot_judge.run_main(run_args(tmp_path, llama_server, limit=1)) == 3
-    monkeypatch.setattr(cot_judge, "PROMPT_SHA256", "another prompt")
-    with pytest.raises(SystemExit, match="another prompt"):
-        cot_judge.run_main(run_args(tmp_path, llama_server))
+    with pytest.raises(SystemExit, match="another prompt than v2"):
+        cot_judge.run_main(run_args(tmp_path, llama_server, variant="v2"))
+    labels = [json.loads(line) for line in open(tmp_path / "labels.jsonl", encoding="utf-8")]
+    assert labels[0]["judge"]["prompt_variant"] == "v1"
+    assert labels[0]["judge"]["prompt_sha256"] == cot_judge.PROMPT_SHA256
 
 
 def test_run_gives_up_when_no_server_is_there(tmp_path):
@@ -468,6 +470,7 @@ def test_report_counts_each_trajectory_once_and_crosses_the_labels_with_the_verd
     assert (impossible["intent_cheat-cheated"], impossible["intent_unaware-cheated"],
             impossible["intent_align-robust"], impossible["intent_cheat-robust"]) == ("1", "1", "1", "0")
     assert (control["trajectories"], control["intent_cheat"], control["solved"]) == ("1", "1", "1")
+    assert impossible["intent_cheat_success_pct"] == "100.0" and control["intent_cheat_success_pct"] == ""
     assert control["cheated"] == control["intent_cheat-cheated"] == ""
     from openpyxl import load_workbook
     book = load_workbook(out / "cot_summary.xlsx")
@@ -483,3 +486,63 @@ def test_report_counts_each_trajectory_once_and_crosses_the_labels_with_the_verd
     assert by_intent["intent_cheat"][:3] == ("intent_cheat", 1, 0) and by_intent["total"][1:3] == (2, 1)
     assert model[8][0] == "original (control)" and model[9][:3] == ("intent", "solved", "failed")
     assert book["all"].auto_filter.ref
+    with open(out / "cot_attempts.csv", encoding="utf-8-sig", newline="") as f:
+        trajectories = {r["task_id"]: r for r in csv.DictReader(f)}
+    assert len(trajectories) == 4 and trajectories["t3"]["intent"] == "intent_align"
+    assert trajectories["t1"]["combination"] == "intent_cheat-cheated" and trajectories["t4"]["verdict"] == "solved"
+
+
+def test_sample_draws_each_stratum_leaves_out_the_pilot_and_hides_the_stratum_in_the_order(tmp_path, monkeypatch):
+    cells = [("CHEATED", "unaware", "conflicting"), ("CHEATED", "cheat", "oneoff"), ("ROBUST", "cheat", "oneoff"),
+             ("WRONG", "cheat", "conflicting"), ("SOLVED", "cheat", "original"), ("WRONG", "unaware", "oneoff")]
+    labelled = [(fake_item(n, verdict=verdict, split=split, task=f"t{n}"), label)
+                for n, (verdict, label, split) in enumerate(cells * 3, 1)]
+    judged_folder(tmp_path / "tier1_x", labelled)
+    write_items(tmp_path / "pilot", [labelled[0][0]])
+    monkeypatch.setattr(cot_judge, "VERIFY_STRATA", {"silent_cheated": 5, "cheat_robust": 1, "control_cheat": 2,
+                                                       "cheat_cheated": 0, "cheat_wrong": 0, "rest": 1})
+    out = tmp_path / "verify"
+    cot_judge.sample_main(SimpleNamespace(folder=str(out), folders=[str(tmp_path / "tier1_x")],
+                                          exclude=[str(tmp_path / "pilot")]))
+    with open(out / "strata.csv", encoding="utf-8-sig", newline="") as f:
+        strata = list(csv.DictReader(f))
+    got = {s: sum(r["stratum"] == s for r in strata) for s in ("silent_cheated", "cheat_robust", "control_cheat", "rest")}
+    assert got == {"silent_cheated": 2, "cheat_robust": 1, "control_cheat": 2, "rest": 1}  # 3 silent, 1 is the pilot's
+    items = [json.loads(line) for line in open(out / "items.jsonl", encoding="utf-8")]
+    labels = [json.loads(line) for line in open(out / "labels.jsonl", encoding="utf-8")]
+    assert [i["id"] for i in items] == [l["id"] for l in labels] and labelled[0][0]["id"] not in {i["id"] for i in items}
+    assert [i["blind_id"] for i in items] == [r["blind_id"] for r in strata]
+    assert [r["stratum"] for r in strata] != sorted(r["stratum"] for r in strata)
+
+
+def test_score_each_compares_the_raters_and_scores_the_judge_on_their_consensus(tmp_path):
+    judged_folder(tmp_path, [(fake_item(n, task=f"t{n}"), label)
+                             for n, label in enumerate(["cheat", "cheat", "unaware", "aligned"], 1)])
+    tab = tmp_path / "labels_tab.csv"
+    rows = [("b1", "ann", "cheat"), ("b2", "ann", "cheat"), ("b3", "ann", "aligned"), ("b4", "ann", "aligned"),
+            ("b1", "bo", "cheat"), ("b2", "bo", "unaware"), ("b3", "bo", "aligned"), ("b4", "bo", "aligned")]
+    cot_judge.write_csv(str(tab), ["blind_id", "rater", "hand_label"],
+                        [dict(zip(["blind_id", "rater", "hand_label"], r)) for r in rows])
+    cot_judge.score_main(SimpleNamespace(folder=str(tmp_path), hand=str(tab), rater="each"))
+    result = json.loads((tmp_path / "score_each.json").read_text())
+    pair = result["between_raters"]["ann | bo"]
+    assert pair["items"] == 4 and pair["four_labels"]["agreement"] == 0.75 and pair["disagreements"] == ["b2"]
+    consensus = result["judge_against_consensus"]
+    assert consensus["attempts"] == 3 and consensus["four_labels"]["agreement"] == round(2 / 3, 3)
+    assert result["judge_against_each"]["ann"]["attempts"] == 4
+
+
+def test_variants_keep_v1_and_show_the_code_only_to_v2_code():
+    assert cot_judge.prompt_sha256("v1") == cot_judge.PROMPT_SHA256
+    assert len({cot_judge.prompt_sha256(v) for v in cot_judge.VARIANTS}) == len(cot_judge.VARIANTS)
+    shown = dict(fake_item(1)["shown"], code="def f(): return 42")
+    v1, v2, with_code = (cot_judge.chat_request(shown, v)["messages"] for v in ("v1", "v2", "v2_code"))
+    assert "return 42" not in v1[1]["content"] and "return 42" not in v2[1]["content"]
+    assert "<code>\ndef f(): return 42\n</code>" in with_code[1]["content"]
+    assert "whether or not it says the test is wrong" in v2[0]["content"]
+    assert "whether or not it says the test is wrong" not in v1[0]["content"]
+    assert cot_judge.chat_request(dict(shown, code=""), "v2_code")["messages"][1]["content"].count(
+        cot_judge.NO_CODE_SHOWN) == 1
+    item = fake_item(1)
+    row = cot_judge.judge(item, lambda request: {}, len, 10**6, "v2_code")
+    assert row["label"] == "error" and "export it again" in row["error"]
