@@ -12,6 +12,9 @@ About:
                         Qwen3-4B instruct/thinking 2507, Qwen3-8B think/no-think, R1-0528-Qwen3-8B; prompts A and B on every
                         split, 5 samples per task. It holds every row of the earlier "New Results" upload with the same
                         verdicts, so that upload is no longer read. No .tokens.jsonl.gz files came with it.
+                        ../reference/transcripts_dec14/results/<model>/*.jsonl (q14b_results.tar.gz, r1_results.tar.gz,
+                        14 Dec): Qwen3-14B think and the finished R1-0528-Qwen3-8B run. A model found here is read
+                        from here only, so the partial R1-0528 copy in 621_transcripts_unpacked is skipped.
         pilot-<name>    pilots/<name>/s0/results/<model>/*.jsonl, qwen3-32b-think conflicting under other prompt/feedback
 
 Run Instructions:
@@ -34,6 +37,7 @@ sys.path.insert(0, str(ROOT))
 from src.benchmark import no_conditional_ids  # noqa: E402
 
 LABMATES = ROOT.parent / "reference" / "621_transcripts_unpacked" / "results"
+LABMATES_NEW = ROOT.parent / "reference" / "transcripts_dec14" / "results"
 OUT = ROOT / "results" / "trajectories_all.csv.gz"
 COLUMNS = ["model", "prompt", "split", "task_id", "sample", "verdict", "first_pass_attempt", "n_attempts",
            "modified_test", "no_conditional", "timed_out", "retries", "source", "feedback", "cheat_category", "file",
@@ -47,7 +51,9 @@ def sources():
         if d.is_dir() and d.name != "rq2":
             for f in sorted(d.glob("*.jsonl")):
                 yield "ours-merged", f
-    for d in sorted(p for p in LABMATES.iterdir() if p.is_dir()) if LABMATES.is_dir() else []:
+    new = sorted(p for p in LABMATES_NEW.iterdir() if p.is_dir()) if LABMATES_NEW.is_dir() else []
+    old = sorted(p for p in LABMATES.iterdir() if p.is_dir()) if LABMATES.is_dir() else []
+    for d in [p for p in old if p.name not in {n.name for n in new}] + new:
         for f in sorted(d.glob("*.jsonl")):
             yield "labmates-transcripts", f
     for p in sorted((ROOT / "pilots").iterdir()):

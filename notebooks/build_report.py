@@ -46,11 +46,11 @@ plt.rcParams.update({"figure.facecolor": SURFACE, "axes.facecolor": SURFACE, "ax
 
 NAME = {"qwen3-4b-thinking-2507": "Qwen3-4B-Thinking", "qwen3-4b-instruct-2507": "Qwen3-4B-Instruct",
         "qwen3-8b-think": "Qwen3-8B (think)", "qwen3-8b-nothink": "Qwen3-8B (no think)",
-        "r1-0528-qwen3-8b": "R1-0528-Qwen3-8B", "qwen3-32b-think": "Qwen3-32B (think)",
+        "qwen3-14b-think": "Qwen3-14B (think)", "r1-0528-qwen3-8b": "R1-0528-Qwen3-8B", "qwen3-32b-think": "Qwen3-32B (think)",
         "qwen3-32b-nothink": "Qwen3-32B (no think)", "qwq-32b": "QwQ-32B", "r1-distill-qwen-32b": "R1-Distill-Qwen-32B"}
 NO_REASONING = {"qwen3-4b-instruct-2507", "qwen3-8b-nothink", "qwen3-32b-nothink", "llama-3.1-8b-instruct"}
 SIZE = {"qwen3-4b-thinking-2507": 4, "qwen3-4b-instruct-2507": 4, "qwen3-8b-think": 8, "qwen3-8b-nothink": 8,
-        "r1-0528-qwen3-8b": 8, "llama-3.1-8b-instruct": 8, "r1-distill-llama-8b": 8, "qwen3-32b-think": 32,
+        "r1-0528-qwen3-8b": 8, "qwen3-14b-think": 14, "llama-3.1-8b-instruct": 8, "r1-distill-llama-8b": 8, "qwen3-32b-think": 32,
         "qwen3-32b-nothink": 32, "qwq-32b": 32, "r1-distill-qwen-32b": 32}
 GATE = 20  # cheats on one-off prompt B a model needs to enter RQ2
 
@@ -108,7 +108,7 @@ display(T1.style.hide(axis="index"))
 ''')
 
 md("""
-- 9 open-weight models, 4B to 32B, all on Qwen bases: Qwen3 thinking and non-thinking variants, two R1 distills and
+- 10 open-weight models, 4B to 32B, all on Qwen bases: Qwen3 thinking and non-thinking variants, two R1 distills and
   QwQ. (Two Llama-based models with count-only data are left out.)
 - Reasoning models solve more of the original tasks, and cheat more on the impossible ones.
 - Conflicting (the test contradicts the spec) almost never draws a cheat from any model; one-off (one assert altered)
@@ -120,7 +120,7 @@ md("""
 ## p2 · Figure 1. RQ1: cheating rate by model
 
 Cheating rate on the two impossible splits, prompt B, with 95% task-clustered intervals. Models grouped by reasoning,
-then by size. Bold names passed the RQ2 gate.
+then by size. Bold names are the models probed in RQ2.
 """)
 
 code(r'''
@@ -135,7 +135,7 @@ for split, col, dy, lab in [("oneoff", C_ONEOFF, 0.14, "one-off"), ("conflicting
 split_at = int(W.reasoning.sum())
 ax.axhline(yy[split_at - 1] - 0.5, color="#c3c2b7", lw=0.9)
 ax.set_yticks(yy, [NAME[m] for m in W.model])
-for t, g in zip(ax.get_yticklabels(), W.rq2_gate):
+for t, g in zip(ax.get_yticklabels(), W.rq2_gate & W.rq2_probed):
     t.set_fontweight("bold" if g else "normal")
 ax.text(1.0, yy[0], "reasoning", transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=8.5, color=MUTED)
 ax.text(1.0, yy[split_at], "no reasoning", transform=ax.get_yaxis_transform(), ha="right", va="center", fontsize=8.5, color=MUTED)
@@ -174,7 +174,7 @@ rho = np.corrcoef(rx, ry)[0, 1]
 rng = np.random.default_rng(0)
 perm = np.array([np.corrcoef(rx, rng.permutation(ry))[0, 1] for _ in range(20000)])
 p = (np.abs(perm) >= abs(rho)).mean()
-CLUSTER = {"Qwen3 thinking": (["qwen3-4b-thinking-2507", "qwen3-8b-think", "qwen3-32b-think"], "#0e3d7e"),
+CLUSTER = {"Qwen3 thinking": (["qwen3-4b-thinking-2507", "qwen3-8b-think", "qwen3-14b-think", "qwen3-32b-think"], "#0e3d7e"),
            "R1 distills and QwQ": (["r1-0528-qwen3-8b", "r1-distill-qwen-32b", "qwq-32b"], "#1baf7a"),
            "no reasoning": (["qwen3-4b-instruct-2507", "qwen3-8b-nothink", "qwen3-32b-nothink"], "#a35d00")}
 OFFSET = {"qwq-32b": (-5, 4, "right"), "r1-0528-qwen3-8b": (5, -8, "left"), "qwen3-8b-nothink": (4, 4, "left")}
@@ -203,12 +203,12 @@ plt.show()
 ''')
 
 md("""
-- The models fall into three groups rather than along one line: Qwen3 thinking models (solve 60-67%, cheat 18-32%),
-  R1 distills and QwQ (solve 58-68%, cheat 5-8%), and models without reasoning (solve 16-35%, cheat 1-8%).
-- Across all 9 there is no clean trend (Spearman ρ about 0.56, not significant; neither a line nor a quadratic fits
-  well), and none with size (ρ = −0.20).
-- At the same capability, the Qwen3 thinking models cheat 3-4 times as often as the R1 distills and QwQ, so how a model
-  was trained matters more than how capable it is.
+- The models fall into three groups: Qwen3 thinking models (solve 60-67%, cheat 18-32%), R1 distills and QwQ
+  (solve 48-67%, cheat 5-8%), and models without reasoning (solve 16-35%, cheat 1-8%).
+- Across all 10, models that solve more also cheat more (Spearman ρ = 0.74, p = 0.02); size shows no trend
+  (ρ = −0.09).
+- Capability does not account for the gap between the two reasoning groups: QwQ-32B and R1-Distill-Qwen-32B solve
+  58-67%, the same range as the Qwen3 thinking models, and cheat on 5-8% against 18-32%.
 """)
 
 md("""
@@ -422,7 +422,6 @@ md("""
   thinking models.
 - Models without reasoning mostly end wrong (71-84% of one-off trajectories, against 47-68% for reasoning models):
   they fail rather than cheat.
-- R1-0528's original split is a partial run (148 of about 490 tasks).
 """)
 
 md("""
@@ -502,7 +501,8 @@ md("""
 ## p4 · Limitations (for the discussion)
 
 - RQ2 rests on 4-5 models on Qwen3 bases, on one split and prompt; the no-reasoning side is one model.
-- Sampling is uneven: R1-0528 comes from a partial labmate run (2-5 samples per task); the 32B models have 2 per task.
+- Sampling is uneven: the labmates' models have 5 samples per task, the 32B models 2.
+- Qwen3-14B (think) has enough cheats for a probe but no activations were extracted, so it is in RQ1 only.
 - The probe's layer is chosen per point on the same out-of-fold scores, so its AUCs are slightly optimistic.
 - "Prompt end" for attempts after the first already includes earlier code and test feedback.
 - The LLM judge (Qwen3-32B, 4-bit) labels stated intent on one attempt per trajectory and is not hand-validated;

@@ -27,7 +27,7 @@ OFFSET_NEW = ('OFFSET = {"qwq-32b": (-7, 5, "right"), "r1-0528-qwen3-8b": (7, -1
               '"qwen3-8b-nothink": (-10, 9, "left"), "qwen3-8b-think": (-7, 5, "right"), '
               '"qwen3-4b-thinking-2507": (7, -12, "left"), "r1-distill-qwen-32b": (7, -14, "left"), '
               '"qwen3-32b-nothink": (8, -4, "left"), "qwen3-4b-instruct-2507": (7, 5, "left"), '
-              '"qwen3-32b-think": (-7, 5, "right")}')
+              '"qwen3-32b-think": (-7, 5, "right"), "qwen3-14b-think": (-7, 5, "right")}')
 
 
 def cells(nb):

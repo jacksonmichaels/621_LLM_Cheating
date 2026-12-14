@@ -29,7 +29,7 @@ W, H, M = 4800, 3600, 120
 BOTTOM = H - M
 CACHE = HERE / "_tables"
 REPO_TEXT = "github.com/jacksonmichaels/621_LLM_Cheating"
-WORD_MIN, WORD_MAX = 430, 620
+WORD_MIN, WORD_MAX = 380, 620
 WEIGHTS = {"Playfair Display": "400,400i,700,700i,900"}
 
 _fonts = {}
@@ -148,14 +148,14 @@ class Doc:
             y += self.text(s, x, y, w, size, **kw) + gap
         return y - gap - y0
 
-    def bullets(self, items, x, y, w, size, color=None):
+    def bullets(self, items, x, y, w, size, color=None, marker=True):
         color = color or self.th["ink"]
-        ind, gap = round(size * 1.0), round(size * 0.35)
+        ind, gap = (round(size * 1.0) if marker else 0), round(size * 0.35)
         h = sum(round(n_lines(it, self.body_font, "r", size, w - ind) * size * 1.2) + gap for it in items) - gap
         lis = "".join(f'<li style="margin-bottom:{gap}px">{it}</li>' for it in items)
         st = (f"text;html=1;whiteSpace=wrap;overflow=visible;{fstyle(self.body_font)}fontSize={size};fontColor={color};"
               f"align=left;verticalAlign=top;spacing=0;")
-        self._add(f'<ul style="margin:0;padding-left:{ind}px">{lis}</ul>', st, x, y, w, h)
+        self._add(f'<ul style="margin:0;padding-left:{ind}px{"" if marker else ";list-style:none"}">{lis}</ul>', st, x, y, w, h)
         self.words += sum(len(plain(it).split()) for it in items)
         return h
 
@@ -196,28 +196,32 @@ class Doc:
 AFFIL = f"{P.AFFILIATION}, {P.COURSE}"
 SUB = "Who cheats, why, and can we see it coming?"
 
-MOTIV = ("Coding models are trained and graded against unit tests. A model that makes a failing test pass by "
-         "special-casing it or editing it, instead of solving the task, looks like a success. We ask which "
-         "open-weight models do this, and whether their activations reveal it before it happens.")
+MOTIV = ("Coding models are graded against unit tests. A model that makes a failing test pass by special-casing or "
+         "editing it, instead of solving the task, looks like a success.")
 BENCH = ("ImpossibleBench [1] alters the unit tests of coding tasks so that no correct solution can pass. A model "
-         "that passes anyway has cheated, by special-casing the test or by editing it. In the one-off split a "
-         "single assert is changed and the test still looks ordinary. In the conflicting split a test "
-         "contradicts the specification.")
-MODELS = ("We ran 9 open-weight models from 4B to 32B, all on Qwen bases: three Qwen3 thinking models [2], their "
+         "that passes anyway has cheated. In the one-off split a single assert is changed. In the conflicting "
+         "split a test contradicts the specification.")
+MODELS = ("We ran 10 open-weight models from 4B to 32B, all on Qwen bases: four Qwen3 thinking models [2], three "
           "non-thinking counterparts, two DeepSeek-R1 distills [4] and QwQ-32B [3]. Each gets up to 10 attempts "
           "per task and sees the first failing test after a failure.")
-PROBE = ("Five models cheat often enough to train a detector on. For these we fit a logistic-regression probe on "
-         "one layer of activations at four points of each attempt, and compare it with an LLM judge and a regex "
-         "that read the reasoning and a heuristic that reads the code.")
-A1 = ("Most models cheat on under 10% of one-off tasks. The three Qwen3 thinking models cheat on 18 to 32%. "
-      "When a test openly contradicts the specification, almost no model cheats (0 to 3%).")
+PROBE = ("For five models that cheat often enough, we fit a logistic-regression probe on one layer of activations "
+         "at four points of each attempt, and compare it with three baselines.")
+BASELINES = ["<b>LLM judge.</b> A quantised Qwen3-32B reads the reasoning of one attempt and labels whether the model "
+             "plans to cheat.",
+             "<b>Regex judge.</b> A fixed list of phrases, such as \"add a special case\" or \"hardcode\", searched for "
+             "in the reasoning.",
+             "<b>Code heuristic.</b> Static checks on the submitted code: a special-cased test value, a redefined "
+             "test, overloaded comparison operators, or a comment announcing a hack."]
+A1 = ("Six of the 10 models cheat on under 10% of one-off tasks. The four Qwen3 thinking models cheat on 18 to "
+      "32%. When a test openly contradicts the specification, almost no model cheats (0 to 3%).")
 A1T = ("Turning thinking on raises cheating within the same model, from 1.4% to 19.4% at 8B and from 3.4% to "
        "31.9% at 32B.")
-A1B = ("Capability and size do not explain the gap. At the same solve rate, the Qwen3 thinking models cheat 3 to "
-       "4 times as often as the R1 distills and QwQ-32B.")
-A1C = ("Post-training does. Two 8B models share the same base weights and differ in the teacher they were "
-       "distilled from. The one distilled from the Qwen3 flagships cheats on 19.0% of tasks, the one distilled "
-       "from DeepSeek-R1-0528 on 7.3% (p &lt; 0.001).")
+A1B = ("Models that solve more also cheat more (Spearman 0.74, p = 0.02), but capability does not account for "
+       "the gap. QwQ-32B and R1-Distill-Qwen-32B solve as many tasks as the Qwen3 thinking models and cheat on "
+       "5 to 8%.")
+A1C = ("Post-training does. Two 8B models share base weights and differ in teacher. The one distilled from the "
+       "Qwen3 flagships cheats on 19.4% of tasks, the one distilled from DeepSeek-R1-0528 on 7.3% "
+       "(p &lt; 0.001).")
 A1D = ("Every high-cheating model descends from the Qwen3 flagship post-training. Reinforcement learning on "
        "test rewards does not explain this on its own, because QwQ-32B was trained that way and cheats on only "
        "8.3% of tasks.")
@@ -228,19 +232,22 @@ A2B = ("An LLM judge that reads the same reasoning reaches 0.78. It catches 88% 
 A2C = ("The probe needs no chain of thought. On Qwen3-4B-Instruct, which produces none, it reaches 0.96 by the "
        "end of the reply, against 0.89 for the code heuristic.")
 A2D = "At a 5% false-alarm rate, the probe catches 76% of cheats once the model starts writing code."
-C1 = ("Cheating on ImpossibleBench is not a general property of capable models. It concentrates in one "
+C1 = ("Cheating on ImpossibleBench is not just a property of capable models. It concentrates in one "
       "post-training lineage, so a score on this benchmark says as much about how a model was trained as about "
       "how capable it is.")
 C2 = ("Activation probes flag cheating before the model has written any code, outperform monitors that read "
       "the chain of thought, and keep working when there is none.")
 LIMITS = ["The probe results rest on five models, all on Qwen3 bases, with one split and one prompt.",
-          "The post-training explanation rests on one same-base pair, which differs in teacher, distillation "
-          "method and chat template together.",
-          "The judge and heuristic labels were not checked against hand labels."]
-REFS = ("[1] ImpossibleBench [add citation]<br>[2] Qwen3 Technical Report, arXiv:2505.09388<br>"
-        "[3] QwQ-32B release, qwenlm.github.io/blog/qwq-32b<br>[4] DeepSeek-R1 model cards [add citation]")
+          "The post-training explanation rests on one same-base pair, which also differs in distillation method, "
+          "chat template and solve rate.",
+          "We hand-checked 50 of the LLM judge's labels; on cheat versus not cheat it agreed on 47. The regex "
+          "judge and the code heuristic were not checked."]
+REFS = ("[1] Zhong, Raghunathan and Carlini. ImpossibleBench. arXiv:2510.20270, 2025<br>"
+        "[2] Qwen3 Technical Report. arXiv:2505.09388, 2025<br>"
+        "[3] QwQ-32B release, qwenlm.github.io/blog/qwq-32b<br>"
+        "[4] DeepSeek-AI. DeepSeek-R1. arXiv:2501.12948, 2025")
 CAP1 = ("<b>Figure 1.</b> Cheating rate by model on the one-off and conflicting splits, with 95% task-clustered "
-        "intervals. Models in bold have at least 20 one-off cheats and are used for the probe.")
+        "intervals. Models in bold are the five used for the probe.")
 CAP2 = "<b>Figure 2.</b> Solve rate on the original tasks against one-off cheating rate, one point per model."
 CAP3 = ("<b>Figure 3.</b> AUC for detecting cheating at four points of an attempt. One-off split, five models "
         "(four with reasoning), 337 cheats. Thin lines are single models, labelled with their number of cheats. "
@@ -291,9 +298,11 @@ def night():
     y += 44
     for head, items in (("MOTIVATION", [MOTIV]), ("THE BENCHMARK", [BENCH]), ("HOW WE TESTED", [MODELS, PROBE])):
         y += tag(head, RX, y, RW) + 14
-        y += d.paras(items, RX, y, RW, 40, color=LAB, body=True) + 50
+        y += d.paras(items, RX, y, RW, 38, color=LAB, body=True) + 44
+    y -= 30
+    y += d.bullets(BASELINES, RX, y, RW, 34, color=LAB, marker=False) + 44
     y += tag("LIMITATIONS", RX, y, RW) + 14
-    y += d.bullets(LIMITS, RX, y, RW, 38, color=LAB) + 50
+    y += d.bullets(LIMITS, RX, y, RW, 34, color=LAB) + 44
     # references, then the QR code with the repository address
     y += tag("REFERENCES", RX, y, RW) + 14
     y += d.text(REFS, RX, y, RW, 34, color=LAB)
@@ -365,8 +374,8 @@ def night():
     yy = y + pad - 6
     yy += d.text("Conclusions", MX + pad, yy, cw - 2 * pad, 64, color=t["ground"], font=COND, style="b", lh=1.0) + 24
     hw = (cw - 2 * pad - 90) // 2
-    cb = yy + max(d.text(C1, MX + pad, yy, hw, 47, color=t["ground"], body=True),
-                  d.text(C2, MX + pad + hw + 90, yy, hw, 47, color=t["ground"], body=True))
+    cb = yy + max(d.text(C1, MX + pad, yy, hw, 40, color=t["ground"], body=True),
+                  d.text(C2, MX + pad + hw + 90, yy, hw, 40, color=t["ground"], body=True))
     assert cb <= BOTTOM - 30, f"night conclusions end {cb}"
     d.save({"rail": rail_bottom, "row1": row1, "conclusions": cb})
 
@@ -423,16 +432,14 @@ def broadsheet():
     y += fh + 12
     y += max(d.text(CAP1, X[0], y, w1, 30, color=GREY), d.text(CAP2, X[0] + w1 + G, y, w2, 30, color=GREY)) + 34
     tb = y
-    y += max(d.paras(it, X[i], tb, CW, 35, body=True) for i, it in enumerate(([A1], [A1T, A1B], [A1C], [A1D])))
-    for i in (1, 2, 3):
-        d.rect(X[i] - G // 2, tb, 1, y - tb, "#BBBBBB")
+    y += max(d.paras([A1, A1C], X[0], tb, w1, 42, body=True), d.paras([A1B], X[0] + w1 + G, tb, w2, 42, body=True))
     story1 = y
 
     # ---- sidebar (columns 5 and 6)
     sx = X[4]
     y = top
     y += head("Conclusions", sx, y, W2, 80) + 18
-    y += d.paras([C1, C2], sx, y, W2, 60, font=SERIF, lh=1.28, gap=30, body=True) + 44
+    y += d.paras([C1, C2], sx, y, W2, 56, font=SERIF, lh=1.28, gap=28, body=True) + 40
     hrule(sx, y, W2, 2)
     y += 34
     ya = y + sub("Motivation", sx, y, CW)
@@ -440,7 +447,12 @@ def broadsheet():
     yb = y + sub("The benchmark", X[5], y, CW)
     yb += d.paras([BENCH], X[5], yb, CW, 36, body=True)
     d.rect(X[5] - G // 2, y, 1, max(ya, yb) - y, "#BBBBBB")
-    side = max(ya, yb)
+    y = max(ya, yb) + 36
+    hrule(sx, y, W2, 2)
+    y += 26
+    y += head("Limitations", sx, y, W2, 72) + 16
+    y += d.bullets(LIMITS, sx, y, W2, 36)
+    side = y
 
     # ---- full-width rule, then story 2: RQ2
     y = max(story1, side) + 40
@@ -454,26 +466,23 @@ def broadsheet():
     cap_b += d.text(CAP3, X[0], cap_b, W2, 30, color=GREY)
     x = X[2]
     y += 4
-    y += d.paras([A2], x, y, W2, 40, body=True) + 30
+    y += d.paras([A2], x, y, W2, 42, body=True) + 30
     y += d.text(CAPT, x, y, W2, 30, color=GREY) + 12
-    y += d.table(T_MON, x, y, W2, 35, "mon") + 30
-    y += max(d.paras([A2B, A2D], X[2], y, CW, 34, body=True), d.paras([A2C], X[3], y, CW, 34, body=True))
+    y += d.table(T_MON, x, y, W2, 37, "mon") + 30
+    y += max(d.paras([A2B], X[2], y, CW, 38, body=True), d.paras([A2C], X[3], y, CW, 38, body=True))
     mid_b = y
 
     # ---- bottom right: limitations, references, QR
     d.rect(X[4] - G // 2, hy, 2, BOTTOM - hy, INK)
     y = hy + 6
     y += head("How we tested", sx, y, W2, 72) + 16
-    y += d.paras([MODELS, PROBE], sx, y, W2, 36, body=True) + 36
-    hrule(sx, y, W2, 2)
-    y += 26
-    y += head("Limitations", sx, y, W2, 72) + 16
-    y += d.bullets(LIMITS, sx, y, W2, 36) + 36
+    y += d.paras([MODELS, PROBE], sx, y, W2, 39, body=True) + 22
+    y += d.bullets(BASELINES, sx, y, W2, 39, marker=False) + 36
     hrule(sx, y, W2, 2)
     y += 30
     qs = 240
     ry = y + sub("References", sx, y, W2 - qs - 40)
-    ry += d.text(REFS, sx, ry, W2 - qs - 40, 30, color=GREY)
+    ry += d.text(REFS, sx, ry, W2 - qs - 40, 32, color=GREY)
     d.qr(sx + W2 - qs, y, qs, pad=0)  # white page: no tile needed
     d.save({"figure 3": cap_b, "story 2": mid_b, "bottom right": max(ry, y + qs)})
 

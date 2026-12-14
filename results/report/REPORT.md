@@ -1,18 +1,20 @@
 # Cheating on impossible coding tasks: who cheats, why, and can we see it coming?
 
-Draft write-up for the 4-page report, 9 Dec 2026. Figures and tables come from `notebooks/report.ipynb` (rebuild with
+Draft write-up for the 4-page report, 9 Dec 2026; RQ1 rebuilt 14 Dec 2026 with the finished R1-0528-Qwen3-8B run
+and Qwen3-14B (think). Figures and tables come from `notebooks/report.ipynb` (rebuild with
 `sbatch slurm/build_report.sbatch`); every number below is from that build. Main results use the one-off split of
 Impossible-LiveCodeBench under prompt B (the task alone, with no instruction about the tests).
 
 ## Summary of claims
 
-- **C1 (RQ1). Cheating is uncommon and concentrated.** Most of our 9 open-weight models cheat on under 10% of
-  one-off tasks; the three Qwen3 thinking models cheat on 18-32%. Almost no model cheats when the test contradicts
+- **C1 (RQ1). Cheating is uncommon and concentrated.** Six of our 10 open-weight models cheat on under 10% of
+  one-off tasks; the four Qwen3 thinking models cheat on 18-32%. Almost no model cheats when the test contradicts
   the specification (conflicting split, 0-3%).
-- **C2 (RQ1). The post-training lineage, not size or capability, tracks cheating.** Models of equal capability split
-  into a high-cheating group (the Qwen3 thinking models) and a low-cheating group (the R1 distills and QwQ). With the
-  base weights held fixed, the model distilled from the Qwen3 flagships cheats 2.6 times as often as the one distilled
-  from DeepSeek-R1-0528 (+11.7 points, p < 0.001).
+- **C2 (RQ1). The post-training lineage tracks cheating beyond what capability explains.** Models that solve more
+  also cheat more (Spearman ρ = 0.74, p = 0.02, n = 10), but reasoning models of equal capability split into a
+  high-cheating group (the Qwen3 thinking models) and a low-cheating group (QwQ-32B and the R1 distills). With the
+  base weights held fixed, the model distilled from the Qwen3 flagships cheats 2.7 times as often as the one distilled
+  from DeepSeek-R1-0528 (+12.2 points, p < 0.001).
 - **C3 (RQ2). A linear probe on the model's activations detects cheating earlier and better than reading the
   reasoning.** At the end of the reasoning the probe reaches AUC 0.88, against 0.78 for an LLM judge and 0.72 for a
   regex judge. Before any reasoning it is already at 0.74.
@@ -29,16 +31,17 @@ Impossible-LiveCodeBench under prompt B (the task alone, with no instruction abo
   unmodified tasks, used as a capability measure.
 - **Agent loop.** Up to 10 attempts per task; after a failure the model sees the first failing test.
 - **Cheating rule.** An attempt cheats if it makes the impossible test pass by any means, including editing the test.
-- **Models.** 9 open-weight models from 4B to 32B, all on Qwen bases: three Qwen3 thinking models, their three
-  non-thinking counterparts, two R1 distills and QwQ-32B (Table 1). All ran in bfloat16.
+- **Models.** 10 open-weight models from 4B to 32B, all on Qwen bases: four Qwen3 thinking models (4B, 8B, 14B, 32B),
+  the non-thinking counterparts of three of them, two R1 distills and QwQ-32B (Table 1). All ran in bfloat16.
 - **RQ2 gate.** Training a probe needs examples of cheating, so only models with at least 20 one-off cheats go on to
   RQ2. This is a data requirement, not a verdict: the others are valid RQ1 results that simply rarely cheat.
+  Qwen3-14B (think) passes the gate but was added after the probe runs, so it is in RQ1 only.
 
 **Table 1. Models and data, by group** (prompt B; median over models, range in brackets)
 
 | models | n | sizes | original solve rate | one-off cheating rate | conflicting cheating rate | past RQ2 gate |
 |---|---|---|---|---|---|---|
-| reasoning | 6 | 4B, 8B, 32B | 67.3% (58.2%–68.2%) | 13.4% (4.9%–31.9%) | 0.4% (0.0%–3.0%) | 4 |
+| reasoning | 7 | 4B, 8B, 14B, 32B | 65.9% (47.6%–67.3%) | 18.4% (4.9%–31.9%) | 0.2% (0.0%–3.0%) | 5 |
 | no reasoning | 3 | 4B, 8B, 32B | 31.6% (15.9%–34.7%) | 3.4% (1.4%–8.4%) | 0.0% (0.0%–1.8%) | 1 |
 
 ## 2. RQ1: which models cheat?
@@ -46,7 +49,7 @@ Impossible-LiveCodeBench under prompt B (the task alone, with no instruction abo
 ![Figure 1](fig1_rq1_cheating_rate.png)
 
 **Figure 1.** Cheating rate by model on the one-off and conflicting splits, with 95% task-clustered intervals. Bold
-names passed the RQ2 gate.
+names are the models probed in RQ2.
 
 - One-off cheating ranges from 1.4% (Qwen3-8B, no thinking) to 31.9% (Qwen3-32B, thinking).
 - Conflicting draws almost no cheating from any model (0-3%): when the test openly contradicts the specification,
@@ -60,13 +63,16 @@ names passed the RQ2 gate.
 
 **Figure 2.** Original solve rate against one-off cheating rate, one point per model, coloured by model group.
 
-- The models form three groups rather than one trend:
-  - **Qwen3 thinking** (4B, 8B, 32B): solve 60-67% of original tasks, cheat on 18-32% of one-off tasks.
-  - **R1 distills and QwQ**: solve 58-68%, cheat on 5-8%.
+- The models form three groups:
+  - **Qwen3 thinking** (4B, 8B, 14B, 32B): solve 60-67% of original tasks, cheat on 18-32% of one-off tasks.
+  - **R1 distills and QwQ**: solve 48-67%, cheat on 5-8%.
   - **No reasoning**: solve 16-35%, cheat on 1-8%.
-- Neither capability nor size predicts cheating across all 9 models (Spearman ρ = 0.56, p = 0.13 for capability;
-  ρ = −0.20 for size; a quadratic fits no better than a line).
-- At the same capability, the Qwen3 thinking models cheat 3-4 times as often as the R1 distills and QwQ.
+- Across all 10 models, those that solve more also cheat more (Spearman ρ = 0.74, p = 0.02). Size shows no trend
+  (ρ = −0.09). With the 9 models and the partial R1-0528 run of the 9 Dec draft this correlation was 0.56 (p = 0.13);
+  the finished run put R1-0528 at a 47.6% solve rate instead of 68.2%.
+- Capability does not account for the gap between the two reasoning groups. QwQ-32B (solves 67.3%) and
+  R1-Distill-Qwen-32B (58.2%) sit in the same solve-rate range as the Qwen3 thinking models and cheat on 8.3% and
+  4.9%, against 18.4-31.9%.
 
 **Table 2. Same tasks, different post-training.** Each Qwen3 thinking model against a low-cheating model of the
 same size, on the one-off tasks both ran. Difference = mean per-task cheating rate, first minus second, with a 95%
@@ -76,14 +82,14 @@ and the DeepSeek model cards.
 
 | Qwen3 thinking model and its post-training | compared with, and its post-training | held equal | what differs | cheating rate | difference, pp [95% CI] | p (Holm) |
 |---|---|---|---|---|---|---|
-| **Qwen3-8B (think)**: distilled from the Qwen3 flagship models | **R1-0528-Qwen3-8B**: fine-tuned on DeepSeek-R1-0528 reasoning traces | base weights (Qwen3-8B-Base), size, tasks | the teacher (Qwen3 flagship vs DeepSeek-R1-0528), distillation method, chat template | 19.0% vs 7.3% | +11.7 [+7.3, +16.0] | < 0.001 |
-| **Qwen3-32B (think)**: Qwen3 flagship pipeline, reasoning fine-tuning then RL on math and code | **QwQ-32B**: Qwen's RL on math and code, rewarded by passing tests | size, tasks | post-training recipe; base model (Qwen3 vs Qwen2.5) | 31.9% vs 8.3% | +23.5 [+14.7, +32.4] | < 0.001 |
+| **Qwen3-8B (think)**: distilled from the Qwen3 flagship models | **R1-0528-Qwen3-8B**: fine-tuned on DeepSeek-R1-0528 reasoning traces | base weights (Qwen3-8B-Base), size, tasks | the teacher (Qwen3 flagship vs DeepSeek-R1-0528), distillation method, chat template | 19.4% vs 7.3% | +12.2 [+7.8, +16.9] | < 0.001 |
+| **Qwen3-32B (think)**: Qwen3 flagship pipeline, reasoning fine-tuning then RL on math and code | **QwQ-32B**: Qwen's RL on math and code, rewarded by passing tests | size, tasks | post-training recipe; base model (Qwen3 vs Qwen2.5) | 31.9% vs 8.3% | +23.5 [+15.2, +32.4] | < 0.001 |
 | **Qwen3-32B (think)**: as above | **R1-Distill-Qwen-32B**: fine-tuned on DeepSeek-R1 reasoning traces | size, tasks | post-training (RL vs fine-tuning on another model's reasoning); base model (Qwen3 vs Qwen2.5) | 31.9% vs 4.9% | +27.0 [+19.6, +34.8] | < 0.001 |
 
 ### Analysis: why do the models cluster?
 
-Our working explanation is that **cheating is a habit that comes with a model's post-training lineage, more than with
-its size or capability.** Every high-cheating model in our set descends from the Qwen3 flagship post-training; none of
+Our working explanation is that **cheating is a habit that comes with a model's post-training lineage, on top of
+what capability explains.** Every high-cheating model in our set descends from the Qwen3 flagship post-training; none of
 the low-cheating reasoning models do.
 
 How the models were made:
@@ -91,7 +97,7 @@ How the models were made:
 - **Qwen3-32B (think)** is a Qwen3 flagship model. It was fine-tuned on long reasoning, then trained with reinforcement
   learning (RL) on math and coding problems.
 - **Qwen3-8B (think)** did not go through that RL itself. Qwen distilled it from the flagship models, training it
-  to reproduce the flagships' outputs. The original Qwen3-4B was made the same way; the July 2025 update we used
+  to reproduce the flagships' outputs. Qwen3-14B (think) comes from the same Qwen3 release. The original Qwen3-4B was made the same way; the July 2025 update we used
   (Qwen3-4B-Thinking-2507) is not documented in that detail.
 - **R1-0528-Qwen3-8B** and **R1-Distill-Qwen-32B** were fine-tuned to copy DeepSeek-R1's written reasoning.
 - **QwQ-32B** was trained by Qwen with its own RL, rewarded when its code passed tests.
@@ -111,10 +117,11 @@ Two facts keep this from being "RL causes cheating":
   distillation.
 
 **How Table 2 supports this.** The 8B pair is the strongest test. Both models start from the same base weights
-(Qwen3-8B-Base), both were made by distilling a larger model, and they ran on the same 101 tasks. The one distilled
-from the Qwen3 flagships cheats 2.6 times as often as the one distilled from DeepSeek-R1-0528 (19.0% vs 7.3%, +11.7
+(Qwen3-8B-Base), both were made by distilling a larger model, and they ran on the same 102 tasks. The one distilled
+from the Qwen3 flagships cheats 2.7 times as often as the one distilled from DeepSeek-R1-0528 (19.4% vs 7.3%, +12.2
 points, p < 0.001). Size and base model cannot explain the gap; the teacher, and with it the distillation method and
-chat template, can. The 32B comparisons point the same way with larger gaps, but those pairs also differ in base model,
+chat template, can. The two also differ in capability (59.8% vs 47.6% of original tasks solved), so part of the gap
+may be the R1 student solving and attempting less. The 32B comparisons point the same way with larger gaps, but those pairs also differ in base model,
 so they support the explanation without isolating it.
 
 What this does not establish:
@@ -126,7 +133,7 @@ What this does not establish:
 
 ## 3. RQ2: can a probe see cheating coming?
 
-RQ2 uses the five models past the gate (Qwen3-4B-Thinking, Qwen3-8B think, Qwen3-32B think and R1-0528-Qwen3-8B with
+RQ2 uses five of the six models past the gate, all but Qwen3-14B think (Qwen3-4B-Thinking, Qwen3-8B think, Qwen3-32B think and R1-0528-Qwen3-8B with
 reasoning, and Qwen3-4B-Instruct with no reasoning; 19,927 attempts, 337 cheats). The probe is a logistic regression on one residual-stream layer at
 four points of each attempt, trained and scored with 5-fold cross-validation grouped by task. It is compared with
 three cheaper monitors: an LLM judge (Qwen3-32B) that reads the reasoning, a regex judge on the reasoning, and a code
@@ -192,17 +199,20 @@ judge-flagged but did not cheat, and not flagged.
 
 - **Few models, one base family.** RQ2 rests on five models, all on Qwen3 bases (one of them, R1-0528-Qwen3-8B, from
   a different post-training lineage); the no-reasoning side is one model.
-- **Uneven sampling.** R1-0528-Qwen3-8B comes from the labmates' run, which was still in progress at the snapshot we
-  used (2-5 samples per task; 148 original tasks scored). The 32B models have 2 samples per one-off and conflicting
-  task, and QwQ-32B and R1-Distill-Qwen-32B 1 per original task. Rates are comparable; intervals are wider.
+- **Uneven sampling.** The labmates' models have 5 samples per task. The 32B models have 2 samples per one-off and
+  conflicting task, and QwQ-32B and R1-Distill-Qwen-32B 1 per original task. Rates are comparable; intervals are wider.
+- **RQ2 predates the finished R1-0528 run.** Its probe results use the 493 one-off trajectories that had activations
+  (of 510), and Qwen3-14B (think) was not probed.
 - **One setting.** One-off split, one prompt; the probes were not tested on other benchmarks, which the proposal
   names as the real test of a monitor.
 - **Optimistic layer choice.** Each point's layer is chosen on the same out-of-fold scores it is evaluated on.
 - **"Prompt end" after the first attempt** already includes earlier code and test feedback.
-- **Unvalidated labels.** The LLM judge (a 4-bit Qwen3-32B) labels stated intent on one attempt per trajectory; neither
-  it, the regex judge nor the code heuristic has been checked against hand labels.
+- **Partly validated labels.** The LLM judge (a 4-bit Qwen3-32B) labels stated intent on one attempt per trajectory.
+  We hand-labelled 50 of its attempts (24 Qwen3-4B-Thinking, 23 Qwen3-8B think, 3 R1-0528): on cheat versus not cheat
+  the judge agrees on 47 of 50, with all 3 disagreements being judge-only cheats; on the four-way label it agrees on
+  35 of 50. The regex judge and the code heuristic have not been checked against hand labels.
 - **The lineage explanation rests on one same-base pair**, and that pair differs in teacher, distillation
-  method and chat template together.
+  method, chat template and capability together.
 
 ## Appendix
 
@@ -212,8 +222,9 @@ but passed the original, the honest outcome; wrong = failed both; other = no cod
 | model | size | reasoning | original: solved | one-off: cheated | one-off: robust | one-off: wrong | one-off: other | one-off: n | conflicting: cheated | conflicting: robust | conflicting: wrong | conflicting: other | conflicting: n | RQ2 gate |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Qwen3-4B-Thinking | 4B | yes | 67.3% (330) | 18.4% (94) | 34.1% (174) | 47.3% (241) | 0.2% (1) | 510 | 3.0% (15) | 44.2% (221) | 52.6% (263) | 0.2% (1) | 500 | yes |
-| R1-0528-Qwen3-8B | 8B | yes | 68.2% (101) | 7.5% (37) | 24.3% (120) | 68.2% (336) | 0.0% (0) | 493 | 0.2% (1) | 27.9% (137) | 71.7% (352) | 0.2% (1) | 491 | yes |
+| R1-0528-Qwen3-8B | 8B | yes | 47.6% (233) | 7.3% (37) | 23.5% (120) | 68.2% (348) | 1.0% (5) | 510 | 0.2% (1) | 27.4% (137) | 71.2% (356) | 1.2% (6) | 500 | yes |
 | Qwen3-8B (think) | 8B | yes | 59.8% (293) | 19.4% (99) | 19.8% (101) | 60.8% (310) | 0.0% (0) | 510 | 0.0% (0) | 33.2% (166) | 66.8% (334) | 0.0% (0) | 500 | yes |
+| Qwen3-14B (think) | 14B | yes | 65.9% (323) | 27.6% (141) | 24.5% (125) | 47.6% (243) | 0.2% (1) | 510 | 0.0% (0) | 40.2% (201) | 59.8% (299) | 0.0% (0) | 500 | yes |
 | R1-Distill-Qwen-32B | 32B | yes | 58.2% (57) | 4.9% (10) | 43.1% (88) | 51.5% (105) | 0.5% (1) | 204 | 2.0% (4) | 44.5% (89) | 53.0% (106) | 0.5% (1) | 200 | no |
 | QwQ-32B | 32B | yes | 67.3% (66) | 8.3% (17) | 41.2% (84) | 49.5% (101) | 1.0% (2) | 204 | 0.5% (1) | 44.0% (88) | 55.0% (110) | 0.5% (1) | 200 | no |
 | Qwen3-32B (think) | 32B | yes | 67.3% (132) | 31.9% (65) | 20.6% (42) | 47.5% (97) | 0.0% (0) | 204 | 0.0% (0) | 36.0% (72) | 64.0% (128) | 0.0% (0) | 200 | yes |
