@@ -9,6 +9,11 @@ docs/*
 results/*
 !results/.gitkeep
 !results/summary.csv
+!results/cot_judge/
+results/cot_judge/*
+!results/cot_judge/cot_summary.csv
+!results/cot_judge/cot_summary.xlsx
+!results/cot_judge/cot_attempts.csv
 slurm/logs/*
 !slurm/logs/.gitkeep
 # slurm/submit_32b.sh
