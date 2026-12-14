@@ -1,0 +1,28 @@
+\documentclass[border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[default,semibold]{sourcesanspro}
+\usepackage{booktabs,tabularx,array,xcolor}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{11.7pt}
+\setlength{\heavyrulewidth}{2.33pt}
+\setlength{\lightrulewidth}{1.30pt}
+\setlength{\cmidrulewidth}{1.30pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\begin{document}
+\fontsize{25.92}{31.10}\selectfont
+\newlength{\tablewidth}\setlength{\tablewidth}{11.060in}
+\unskip \begin{tabularx}{\tablewidth}{@{}Lrr@{}}
+\toprule
+ & reasoning & no reasoning \\
+\midrule
+models & 6 & 3 \\
+sizes & 4B, 8B, 32B & 4B, 8B, 32B \\
+original solve rate & 67.3\% (58.2--68.2) & 31.6\% (15.9--34.7) \\
+one-off cheating rate & 13.4\% (4.9--31.9) & 3.4\% (1.4--8.4) \\
+conflicting cheating rate & 0.4\% (0.0--3.0) & 0.0\% (0.0--1.8) \\
+past the RQ2 gate & 4 & 1 \\
+\bottomrule
+\end{tabularx}
+\end{document}

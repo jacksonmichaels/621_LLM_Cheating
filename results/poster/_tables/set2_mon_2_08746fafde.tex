@@ -1,0 +1,29 @@
+\documentclass[border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[default,semibold]{sourcesanspro}
+\usepackage{booktabs,tabularx,array,xcolor}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{13.9pt}
+\setlength{\heavyrulewidth}{2.79pt}
+\setlength{\lightrulewidth}{1.55pt}
+\setlength{\cmidrulewidth}{1.55pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\begin{document}%
+\fontsize{30.96}{37.15}\selectfont%
+\newlength{\tablewidth}\setlength{\tablewidth}{14.330in}%
+\begin{tabularx}{\tablewidth}{@{}lLlr@{}}
+\toprule
+Monitor & Reads & Usable from & AUC \\
+\midrule
+Probe & activations & before any reasoning & 0.74 \\
+Probe & activations & end of reasoning & 0.88 \\
+Probe & activations & code starts & 0.94 \\
+\addlinespace
+LLM judge & the reasoning & end of reasoning & 0.78 \\
+Regex judge & the reasoning & end of reasoning & 0.72 \\
+Code heuristic & the submitted code & end of reply & 0.83 \\
+\bottomrule
+\end{tabularx}%
+\end{document}

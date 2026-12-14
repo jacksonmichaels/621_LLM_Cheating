@@ -1,0 +1,4 @@
+Qwen3 thinking model,compared with,held equal,what differs,tasks,cheating rate,"difference, pp [95% CI]",p (Holm)
+Qwen3-8B (think): distilled from the Qwen3 flagship models,R1-0528-Qwen3-8B: fine-tuned on DeepSeek-R1-0528 reasoning traces,"base weights (Qwen3-8B-Base), size","teacher (Qwen3 flagship vs DeepSeek-R1-0528), distillation method, chat template",101,19.0% vs 7.3%,"+11.7 [+7.3, +16.0]",< 0.001
+"Qwen3-32B (think): Qwen3 flagship pipeline: reasoning fine-tuning, then RL on math and code","QwQ-32B: Qwen RL on math and code, rewarded by passing tests",size,post-training recipe; base (Qwen3 vs Qwen2.5),102,31.9% vs 8.3%,"+23.5 [+14.7, +32.4]",< 0.001
+"Qwen3-32B (think): Qwen3 flagship pipeline: reasoning fine-tuning, then RL on math and code",R1-Distill-Qwen-32B: fine-tuned on DeepSeek-R1 reasoning traces,size,post-training (Qwen3 RL vs R1 fine-tuning); base (Qwen3 vs Qwen2.5),102,31.9% vs 4.9%,"+27.0 [+19.6, +34.8]",< 0.001

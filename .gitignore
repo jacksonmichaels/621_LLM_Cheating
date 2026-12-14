@@ -9,6 +9,15 @@ docs/*
 results/*
 !results/.gitkeep
 !results/summary.csv
+# poster inputs (shared so anyone can edit or rebuild the posters)
+!results/poster/
+!results/report/
+!results/rq2_core/
+!results/rq2_figures/
+!results/summary_*.csv
+!results/rq2_summary.csv
+!results/trajectories_all.csv.gz
+!results/trajectories_all.sources.json
 slurm/logs/*
 !slurm/logs/.gitkeep
 # slurm/submit_32b.sh

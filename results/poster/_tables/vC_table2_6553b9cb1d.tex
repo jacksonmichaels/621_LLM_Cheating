@@ -1,0 +1,31 @@
+\documentclass[border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[default,semibold]{sourcesanspro}
+\usepackage{booktabs,tabularx,array,xcolor}
+\renewcommand{\arraystretch}{1.57}
+\setlength{\tabcolsep}{11.0pt}
+\setlength{\heavyrulewidth}{2.20pt}
+\setlength{\lightrulewidth}{1.22pt}
+\setlength{\cmidrulewidth}{1.22pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\begin{document}
+\fontsize{24.48}{29.38}\selectfont
+\newlength{\tablewidth}\setlength{\tablewidth}{17.630in}
+\begin{tabular*}{\tablewidth}{@{\extracolsep{\fill}}llrrr@{}}
+\toprule
+monitor & usable from & AUC, reasoning models & caught at 5\% FPR & AUC, no reasoning \\
+\midrule
+probe & prompt end & 0.74 (0.59--0.78) & 0.14 & 0.76 \\
+probe & end of reasoning & 0.88 (0.79--0.96) & 0.53 & n/a \\
+probe & code starts & 0.94 (0.93--0.95) & 0.76 & 0.88 \\
+probe & reply ends & 0.93 (0.91--0.96) & 0.71 & 0.96 \\
+\addlinespace
+LLM judge (judged attempts) & end of reasoning & 0.78 (0.75--0.82) & 0.88 / 0.33 & n/a \\
+probe on the same judged attempts & reply ends & 0.94 (0.92--0.97) & 0.76 & n/a \\
+regex judge & end of reasoning & 0.72 (0.67--0.74) & 0.55 / 0.11 & n/a \\
+code heuristic & reply ends & 0.83 (0.77--0.86) & 0.78 / 0.12 & 0.89 \\
+\bottomrule
+\end{tabular*}
+\end{document}

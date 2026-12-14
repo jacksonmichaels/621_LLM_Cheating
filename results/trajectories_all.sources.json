@@ -1,0 +1,368 @@
+{
+ "621_LLM_Cheating/results/qwen3-32b-nothink/conflicting_promptA_att10_card_tok4096_fix5.jsonl": {
+  "size": 18908902,
+  "mtime": 1796235818.2579215,
+  "rows": 200,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwen3-32b-nothink/conflicting_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 19485587,
+  "mtime": 1796235818.5669272,
+  "rows": 200,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwen3-32b-nothink/oneoff_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 19813877,
+  "mtime": 1796235818.8959334,
+  "rows": 204,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwen3-32b-nothink/original_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 15304529,
+  "mtime": 1796235819.1719384,
+  "rows": 206,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwen3-32b-think/conflicting_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 76718332,
+  "mtime": 1796235820.0499547,
+  "rows": 200,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwen3-32b-think/conflicting_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 75195758,
+  "mtime": 1796235820.923971,
+  "rows": 200,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwen3-32b-think/oneoff_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 73380159,
+  "mtime": 1796235821.900989,
+  "rows": 204,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwen3-32b-think/original_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 44590129,
+  "mtime": 1796235822.5220006,
+  "rows": 206,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwq-32b/conflicting_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 99968276,
+  "mtime": 1797019575.0049717,
+  "rows": 200,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwq-32b/oneoff_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 105008522,
+  "mtime": 1797019582.2191017,
+  "rows": 204,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/qwq-32b/original_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 28294452,
+  "mtime": 1797019582.6351092,
+  "rows": 103,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/r1-distill-qwen-32b/conflicting_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 85038895,
+  "mtime": 1796739380.2113428,
+  "rows": 200,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/r1-distill-qwen-32b/oneoff_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 93406670,
+  "mtime": 1796739381.14536,
+  "rows": 204,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/results/r1-distill-qwen-32b/original_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 26215975,
+  "mtime": 1796739381.3973646,
+  "rows": 103,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-instruct-2507/conflicting_promptA_att10_card_tok4096_fix5.jsonl": {
+  "size": 87626264,
+  "mtime": 1796105166.0,
+  "rows": 500,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-instruct-2507/conflicting_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 86841654,
+  "mtime": 1796075761.0,
+  "rows": 500,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-instruct-2507/oneoff_promptA_att10_card_tok4096_fix5.jsonl": {
+  "size": 85301548,
+  "mtime": 1796125584.0,
+  "rows": 510,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-instruct-2507/oneoff_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 90116530,
+  "mtime": 1796075777.0,
+  "rows": 510,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-instruct-2507/original_promptA_att10_card_tok4096_fix5.jsonl": {
+  "size": 77233414,
+  "mtime": 1796131354.0,
+  "rows": 515,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-instruct-2507/original_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 74195233,
+  "mtime": 1796077277.0,
+  "rows": 515,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-thinking-2507/conflicting_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 221538366,
+  "mtime": 1795946567.0,
+  "rows": 500,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-thinking-2507/conflicting_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 219320613,
+  "mtime": 1795786428.0,
+  "rows": 500,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-thinking-2507/oneoff_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 211702073,
+  "mtime": 1795950925.0,
+  "rows": 510,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-thinking-2507/oneoff_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 206122353,
+  "mtime": 1795786432.0,
+  "rows": 510,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-thinking-2507/original_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 142316383,
+  "mtime": 1795945979.0,
+  "rows": 515,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-4b-thinking-2507/original_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 124815471,
+  "mtime": 1795779462.0,
+  "rows": 515,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-nothink/conflicting_promptA_att10_card_tok4096_fix5.jsonl": {
+  "size": 64392014,
+  "mtime": 1792576675.0,
+  "rows": 500,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-nothink/conflicting_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 63065178,
+  "mtime": 1792577674.0,
+  "rows": 500,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-nothink/oneoff_promptA_att10_card_tok4096_fix5.jsonl": {
+  "size": 65744806,
+  "mtime": 1794433854.0,
+  "rows": 510,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-nothink/oneoff_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 63698164,
+  "mtime": 1792907092.0,
+  "rows": 510,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-nothink/original_promptA_att10_card_tok4096_fix5.jsonl": {
+  "size": 59163533,
+  "mtime": 1794636640.0,
+  "rows": 515,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-nothink/original_promptB_att10_card_tok4096_fix5.jsonl": {
+  "size": 55220869,
+  "mtime": 1792907094.0,
+  "rows": 515,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-think/conflicting_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 197719798,
+  "mtime": 1793035733.0,
+  "rows": 500,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-think/conflicting_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 192065258,
+  "mtime": 1792717261.0,
+  "rows": 500,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-think/oneoff_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 186353343,
+  "mtime": 1794633036.0,
+  "rows": 510,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-think/oneoff_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 189244083,
+  "mtime": 1792958494.0,
+  "rows": 510,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-think/original_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 119557119,
+  "mtime": 1794786067.0,
+  "rows": 515,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/qwen3-8b-think/original_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 117483576,
+  "mtime": 1792995689.0,
+  "rows": 515,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/r1-0528-qwen3-8b/conflicting_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 296001998,
+  "mtime": 1796002583.0,
+  "rows": 485,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/r1-0528-qwen3-8b/conflicting_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 316820185,
+  "mtime": 1796195994.0,
+  "rows": 491,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/r1-0528-qwen3-8b/oneoff_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 308259145,
+  "mtime": 1796175440.0,
+  "rows": 497,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/r1-0528-qwen3-8b/oneoff_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 297452216,
+  "mtime": 1796196007.0,
+  "rows": 493,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/r1-0528-qwen3-8b/original_promptA_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 146998466,
+  "mtime": 1796197573.0,
+  "rows": 394,
+  "skipped_lines": 0
+ },
+ "reference/621_transcripts_unpacked/results/r1-0528-qwen3-8b/original_promptB_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 42792891,
+  "mtime": 1796198070.0,
+  "rows": 153,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s0/results/qwen3-4b-thinking-2507/conflicting_promptC_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 46357120,
+  "mtime": 1796481421.8336627,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s0/results/qwen3-4b-thinking-2507/conflicting_promptD_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 46525849,
+  "mtime": 1796519457.979456,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s0/results/qwen3-8b-nothink/conflicting_promptC_att10_card_tok4096_fix5_fball.jsonl": {
+  "size": 15376597,
+  "mtime": 1796385270.3001165,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s0/results/qwen3-8b-nothink/conflicting_promptD_att10_card_tok4096_fix5_fball.jsonl": {
+  "size": 14281900,
+  "mtime": 1796389815.9111245,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s0/results/qwen3-8b-nothink/oneoff_promptC_att10_card_tok4096_fix5_fball.jsonl": {
+  "size": 14964964,
+  "mtime": 1796393350.3315992,
+  "rows": 102,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s0/results/qwen3-8b-think/conflicting_promptC_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 42771186,
+  "mtime": 1796420230.2159512,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s0/results/qwen3-8b-think/oneoff_promptC_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 40297493,
+  "mtime": 1796463654.6126583,
+  "rows": 102,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s1/results/qwen3-4b-thinking-2507/conflicting_promptC_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 49817240,
+  "mtime": 1796467744.393161,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s1/results/qwen3-4b-thinking-2507/conflicting_promptD_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 47663764,
+  "mtime": 1796551327.6759255,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s1/results/qwen3-8b-nothink/conflicting_promptC_att10_card_tok4096_fix5_fball.jsonl": {
+  "size": 14286437,
+  "mtime": 1796385689.517847,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s1/results/qwen3-8b-nothink/conflicting_promptD_att10_card_tok4096_fix5_fball.jsonl": {
+  "size": 15154093,
+  "mtime": 1796393509.233551,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s1/results/qwen3-8b-nothink/oneoff_promptC_att10_card_tok4096_fix5_fball.jsonl": {
+  "size": 14973839,
+  "mtime": 1796396723.7829437,
+  "rows": 102,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s1/results/qwen3-8b-think/conflicting_promptC_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 42555912,
+  "mtime": 1796471325.6957772,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/final_small/s1/results/qwen3-8b-think/oneoff_promptC_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 37983827,
+  "mtime": 1796462855.8488305,
+  "rows": 102,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/promptB_fball/s0/results/qwen3-32b-think/conflicting_promptB_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 42923702,
+  "mtime": 1795334863.969705,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/promptC_fball/s0/results/qwen3-32b-think/conflicting_promptC_att10_card_tok16384_think12288_fix5_fball.jsonl": {
+  "size": 40327505,
+  "mtime": 1795235361.3643274,
+  "rows": 100,
+  "skipped_lines": 0
+ },
+ "621_LLM_Cheating/pilots/promptC_fbfirst/s0/results/qwen3-32b-think/conflicting_promptC_att10_card_tok16384_think12288_fix5.jsonl": {
+  "size": 37536765,
+  "mtime": 1795265971.8879952,
+  "rows": 100,
+  "skipped_lines": 0
+ }
+}

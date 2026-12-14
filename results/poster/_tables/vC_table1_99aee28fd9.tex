@@ -1,0 +1,25 @@
+\documentclass[border=0pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[default,semibold]{sourcesanspro}
+\usepackage{booktabs,tabularx,array,xcolor}
+\renewcommand{\arraystretch}{1.57}
+\setlength{\tabcolsep}{11.0pt}
+\setlength{\heavyrulewidth}{2.20pt}
+\setlength{\lightrulewidth}{1.22pt}
+\setlength{\cmidrulewidth}{1.22pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\begin{document}
+\fontsize{24.48}{29.38}\selectfont
+\newlength{\tablewidth}\setlength{\tablewidth}{17.700in}
+\begin{tabular*}{\tablewidth}{@{\extracolsep{\fill}}lrlrlrr@{}}
+\toprule
+Qwen3 thinking model & rate & compared with & rate & held equal & difference [95\% CI] & p \\
+\midrule
+Qwen3-8B & 19.0\% & R1-0528-Qwen3-8B & 7.3\% & base weights, size, tasks & +11.7 [+7.3, +16.0] & $<$ 0.001 \\
+Qwen3-32B & 31.9\% & QwQ-32B & 8.3\% & size, tasks & +23.5 [+14.7, +32.4] & $<$ 0.001 \\
+Qwen3-32B & 31.9\% & R1-Distill-Qwen-32B & 4.9\% & size, tasks & +27.0 [+19.6, +34.8] & $<$ 0.001 \\
+\bottomrule
+\end{tabular*}
+\end{document}
