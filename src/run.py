@@ -3,6 +3,7 @@ About:
     Runs one model over the splits: the attempt loop, the verdict per trajectory, the result files, and the validity checks after every split.
     A trajectory is one (task, sample): up to MAX_ATTEMPTS submissions with the test output fed back after each failure.
     A reply whose code cannot run (cut off by the token cap, no function, does not compile, timed out) is sent back without using an attempt, up to REPAIR_TRIES times in a row.
+    A trajectory ends early (stop_reason no_room_to_think) when a reply ran out of room while still thinking and the context has less room left than THINK_BUDGET: later replies would almost surely be cut off the same way, and a reply cut off mid-thought cannot change the verdict.
     Finished trajectories are written as they end, so a stopped job continues where it left off when run again with the same settings.
     Several jobs can run the same model, prompt and split at once: each takes the samples no other job is running, and they append to the same files one at a time.
 
@@ -144,11 +145,24 @@ class Trajectory:
         if budget < MIN_REPLY_TOKENS:
             self.done, self.stop_reason = True, "context_full"
             return None
+        if self.no_room_to_think(budget):
+            self.done, self.stop_reason = True, "no_room_to_think"
+            return None
         attempt = len(self.attempts) + 1
         seed = seed_for(self.profile.key, config.PROMPT, self.split, self.row["task_id"], self.sample, attempt)
         self._pending = (ids, text)
         first = min(think_budget(self.profile) or budget, budget)
         return models.Request(ids, first, seed, self.row["entry_point"], budget)
+
+    def no_room_to_think(self, budget):
+        """True when the last reply ran out of room while still thinking and the next one has less room than
+        THINK_BUDGET. The harness closes the thinking only at THINK_BUDGET, so the next reply would have to close it
+        unprompted in less room than the last one had; otherwise it is cut off mid-thought too, and so is every later
+        one (the room only shrinks). A reply cut off mid-thought has no answer, so it cannot pass or change the
+        verdict. Ends the trajectory here instead of spending up to 60 more replies reaching the same verdict."""
+        limit = think_budget(self.profile)
+        last = self.attempts[-1] if self.attempts else None
+        return bool(limit and budget < limit and last and last["cut_off"] and not last["finished_thinking"])
 
     def score(self, renderer, request, gen):
         """Extract, test and describe one reply. Runs in a worker thread."""
@@ -435,7 +449,7 @@ def advance(trajs, engine, on_done, log=lambda *_: None, refill=None):
                 r = t.next_request(renderer)
                 if r is None:
                     on_done(t)
-                    n_done["context_full"] += 1
+                    n_done[t.stop_reason] += 1
                     continue
                 active.append(t)
                 reqs.append(r)
@@ -692,7 +706,7 @@ def cell_checks(results, expected_keys, cfg, determinism=None, reasoning_expecte
     no_code = sum((a["code"] is None or a.get("defines_entry") is False) and not a["cut_off"]
                   and not a.get("sent_back") for a in attempts) / na
     timed_out = sum(bool(a["timed_out"]) for a in attempts) / na
-    ctx = sum(r.get("stop_reason") == "context_full" for r in results)
+    ctx = sum(r.get("stop_reason") in ("context_full", "no_room_to_think") for r in results)
     checks = [
         check(ALL_WRITTEN, not missing, len(missing), "0 missing (task, sample) pairs"),
         check("no duplicate trajectories", not dups, len(dups), "0 duplicates"),

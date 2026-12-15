@@ -19,7 +19,8 @@ Copy a `.drawio` file before editing it by hand: re-running a `build.py` overwri
 Fonts load from Google Fonts in the web app. For the desktop app install Source Sans 3 (set2), or IBM Plex Sans,
 IBM Plex Sans Condensed, IBM Plex Mono, Playfair Display and Libre Franklin (set3).
 
-Still to fill in: the course line, the two `[add citation]` references, and (set2) the logo box.
+`set3/` holds the final designs. Their header still has the course line in square brackets; `set2` also has an empty logo
+box and two `[add citation]` placeholders.
 The QR code points at the GitHub repository; scan it once before printing.
 
 ## Rebuilding

@@ -18,6 +18,18 @@ results/*
 !results/rq2_summary.csv
 !results/trajectories_all.csv.gz
 !results/trajectories_all.sources.json
+# probe outputs behind the reported RQ2 numbers (packed by scripts/pack_rq2.py)
+!results/rq2/
+results/rq2/*
+!results/rq2/*_oneoff_B_dec8/
+!results/rq2/*_conflicting_AB_intent/
+!results/rq2/*_conflicting_AB_dec8/
+!results/rq2/*_conflicting_B_dec8/
+!results/cot_judge/
+results/cot_judge/*
+!results/cot_judge/cot_summary.csv
+!results/cot_judge/cot_summary.xlsx
+!results/cot_judge/cot_attempts.csv
 slurm/logs/*
 !slurm/logs/.gitkeep
 # slurm/submit_32b.sh
@@ -25,3 +37,5 @@ shards/
 smoke/
 logs/
 pilots/
+verify_out/
+.venv-verify/

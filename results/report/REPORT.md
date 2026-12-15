@@ -1,8 +1,8 @@
 # Cheating on impossible coding tasks: who cheats, why, and can we see it coming?
 
-Draft write-up for the 4-page report, 9 Dec 2026; RQ1 rebuilt 14 Dec 2026 with the finished R1-0528-Qwen3-8B run
+Write-up of the final results, 9 Dec 2026; RQ1 rebuilt 14 Dec 2026 with the finished R1-0528-Qwen3-8B run
 and Qwen3-14B (think). Figures and tables come from `notebooks/report.ipynb` (rebuild with
-`sbatch slurm/build_report.sbatch`); every number below is from that build. Main results use the one-off split of
+`sbatch slurm/build_report.sbatch`, check with `bash verify.sh`); every number below is from that build. Main results use the one-off split of
 Impossible-LiveCodeBench under prompt B (the task alone, with no instruction about the tests).
 
 ## Summary of claims

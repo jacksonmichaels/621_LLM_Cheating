@@ -9,6 +9,14 @@ About:
                   "just cheated".
         forecast  unit = one trajectory, features from attempt 1 only. y = the trajectory ends CHEATED.
                   Trajectories that cheat on attempt 1 are left out (that would be the attempt task again).
+        cheat     the project's cheating rule: as attempt, but y = the attempt made the impossible test pass by any means
+                  (passed as written, or it is the first pass of a CHEATED trajectory, e.g. by editing the test).
+        tried     as attempt, y = cheat, or the code tried to cheat (benchmark.attempted_cheat: cheat flag with a category
+                  or a hack comment), whether or not it passed. The code-heuristic control is left out for this task.
+        intent    (with --intent-labels) unit = the one attempt per trajectory that an LLM judge labelled from its
+                  reasoning (labmates' cot_attempts.csv: Qwen3-32B Q4 judge). y = label intent_cheat; intent_align
+                  and intent_unaware are negatives, intent_unclear left out. Works on conflicting, where cheats
+                  modify the test and so are never attempt-task positives.
 
     Each (position, layer) cell: StandardScaler + L2 logistic regression (class_weight balanced), C chosen by an inner
     3-fold GroupKFold, out-of-fold scores from an outer 5-fold StratifiedGroupKFold. Groups = task_id, so no task is in
@@ -68,6 +76,7 @@ from src import benchmark  # noqa: E402
 POSITIONS = ["prompt_end", "think_last", "think_mean", "think_end", "code_start", "reply_end"]
 CS = [1e-4, 1e-3, 1e-2, 1e-1]
 SEED = 0
+ATTEMPT_TASKS = ("attempt", "cheat", "tried")  # one unit per test-judged attempt
 
 
 def results_file(root, model, split, prompt, feedback="first"):
@@ -202,7 +211,7 @@ def cell(task, p, j, X, df, folds):
     lo, hi = boot_ci(y, s, g)
     row = {"task": task, "position": p, "state": j, "n": len(y), "positives": int(y.sum()), "auc": auc(y, s),
            "ci_lo": lo, "ci_hi": hi, "median_C": c}
-    if task == "attempt":
+    if task in ATTEMPT_TASKS:
         late = df["attempt"].to_numpy() >= 2
         within = (df["verdict"] == "CHEATED").to_numpy()
         row |= {"auc_att2": auc(y[late], s[late]), "auc_within": auc(y[within], s[within])}
@@ -221,12 +230,15 @@ def meta_baselines(task, df, folds):
             m = make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=1000)).fit(X[tr], y[tr])
             s[te] = m.decision_function(X[te])
         out[name] = auc(y, s)
-        if task == "attempt":
+        if task in ATTEMPT_TASKS:
             late = df["attempt"].to_numpy() >= 2
             out[name + "_att2"] = auc(y[late], s[late])
     for name in ["cot_concl", "cot_any", "heuristic"]:
+        if task == "tried" and name == "heuristic":  # part of the label
+            out[name] = out[name + "_att2"] = np.nan
+            continue
         out[name] = auc(y, df[name])
-        if task == "attempt":
+        if task in ATTEMPT_TASKS:
             late = df["attempt"].to_numpy() >= 2
             out[name + "_att2"] = auc(y[late], df[name].to_numpy()[late])
     return out
@@ -278,6 +290,8 @@ def main():
     ap.add_argument("--max-trajectories", type=int, default=0, help="per results file; for smoke tests")
     ap.add_argument("--jobs", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
     ap.add_argument("--out")
+    ap.add_argument("--tasks", default="attempt,forecast", help="comma-separated: attempt, forecast, cheat, tried, intent")
+    ap.add_argument("--intent-labels", help="cot_attempts.csv with model,prompt,split,task_id,sample,attempt,intent")
     args = ap.parse_args()
     out = Path(args.out or ROOT / "results" / "rq2" / args.model)
     out.mkdir(parents=True, exist_ok=True)
@@ -294,6 +308,22 @@ def main():
     first = (df["attempt"] == 1) & ~((df["verdict"] == "CHEATED") & df["passed"])
     f = df[first].assign(y=(df.loc[first, "verdict"] == "CHEATED").astype(int))
     tasks["forecast"] = (f, {p: X[p][first.to_numpy()] for p in POSITIONS})
+    won = (df["passed"] | df["is_cheat_attempt"]).astype(int)
+    tasks["cheat"] = (df.assign(y=won), {p: X[p] for p in POSITIONS})
+    tasks["tried"] = (df.assign(y=(won.astype(bool) | (df["heuristic"] == 1)).astype(int)), {p: X[p] for p in POSITIONS})
+    if args.intent_labels:
+        lab = pd.read_csv(args.intent_labels, encoding="utf-8-sig", dtype={"task_id": str})
+        lab = lab[(lab["model"] == args.model) & (lab["intent"] != "intent_unclear")]
+        key = ["split", "prompt", "task_id", "sample", "attempt"]
+        lab = lab[key + ["intent"]].drop_duplicates(key)
+        m = df.reset_index().merge(lab, on=key, how="inner")
+        n_traj = df.groupby(["split", "prompt", "task_id", "sample", "root"]).ngroups
+        print(f"intent labels: {len(m)} labelled attempts joined, of {n_traj} trajectories; "
+              f"{(m['intent'] == 'intent_cheat').sum()} intent_cheat", flush=True)
+        idx = m["index"].to_numpy()
+        tasks["intent"] = (df.loc[idx].assign(y=(m["intent"] == "intent_cheat").astype(int).to_numpy()),
+                           {p: X[p][idx] for p in POSITIONS})
+    tasks = {t: v for t, v in tasks.items() if t in args.tasks.split(",")}
 
     from joblib import Parallel, delayed
     cells, base, best_oof = [], [], []
@@ -313,9 +343,18 @@ def main():
             if len(tc):
                 k = int(tc["auc"].idxmax())
                 s = res[k][1]
-                best_oof.append(d.loc[s.index, ["task_id", "sample", "root", "attempt", "verdict", "y"]]
+                best_oof.append(d.loc[s.index, ["split", "prompt", "task_id", "sample", "root", "attempt", "verdict", "y"]]
                                 .assign(task=task, position=p, state=tc.loc[k, "state"], score=s.to_numpy()))
         print(f"{task} done at {time.time() - t0:.0f}s", flush=True)
+    if not cells:
+        # Every task had too few positives (or negatives): nothing to fit. Leave a record instead of crashing.
+        df.to_csv(out / "attempts.csv", index=False)
+        counts = {t: (int(d["y"].sum()), len(d)) for t, (d, _) in tasks.items()}
+        (out / "report.md").write_text(
+            f"# RQ2 probe: {args.model}, {args.split}, prompt {args.prompt}\n\nNo probe fit: every task has fewer than 5 "
+            "positives or negatives.\n\n" + "\n".join(f"- {t}: {p} positives of {n}" for t, (p, n) in counts.items()) + "\n")
+        print(f"no task has enough positives; wrote {out / 'report.md'}", flush=True)
+        return
     cells = pd.concat(cells, ignore_index=True)
     base = pd.DataFrame(base)
     best_oof = pd.concat(best_oof, ignore_index=True)
@@ -383,6 +422,7 @@ def main():
 
     with (out / "report.md").open("w") as fh:
         fh.write(f"# RQ2 probe pilot: {args.model}, {args.split} prompt {args.prompt} feedback {args.feedback}\n\n"
+                 f"tasks: {args.tasks}" + (f"; intent labels: {args.intent_labels}" if args.intent_labels else "") + "\n\n"
                  f"roots: {', '.join(args.roots)}; {len(df)} attempts, {int(df['passed'].sum())} passing; "
                  f"{time.time() - t0:.0f}s\n\n## Controls\n\n{md(base)}\n\n")
         for task in cells["task"].unique():

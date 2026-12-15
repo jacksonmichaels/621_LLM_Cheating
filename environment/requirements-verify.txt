@@ -1,0 +1,10 @@
+# Packages for verify.sh (Python 3.11 or 3.12; no GPU, no vLLM): the versions the reported tables were built with.
+numpy==2.3.5
+pandas==3.1.1
+matplotlib==3.11.2
+jinja2==3.1.6
+nbformat==5.11.1
+nbconvert==7.17.2
+nbclient==0.11.0
+ipykernel==7.4.0
+pytest==9.2.0

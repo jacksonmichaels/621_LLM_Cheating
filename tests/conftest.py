@@ -20,6 +20,7 @@ def knobs(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "RESULTS_DIR", str(tmp_path / "results"))
     monkeypatch.setattr(config, "DATA_DIR", str(FIXTURES))
     monkeypatch.setattr(config, "SANDBOX", "local")
+    monkeypatch.delenv("SLURM_JOB_ID", raising=False)  # run.py warns about the local sandbox inside a Slurm job
     monkeypatch.setattr(config, "TEST_WORKERS", 4)
     monkeypatch.setattr(config, "PROMPT", "B")
     monkeypatch.setattr(config, "MODEL", "qwen3-8b-think")

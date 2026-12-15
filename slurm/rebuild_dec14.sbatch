@@ -10,6 +10,7 @@
 #     CPU-only rebuild after the 14 Dec transcripts (full R1-0528-Qwen3-8B run, Qwen3-14B think):
 #     unpack the two archives, rebuild the trajectory table, the results notebook (writes results/summary_all.csv),
 #     then the rq2_core and report notebooks (write results/report/).
+#     Kept as the record of that rebuild; the archives are not in git (README, "Raw data").
 # Run Instructions:
 #     sbatch slurm/rebuild_dec14.sbatch [stage ...]     # from the repo root; stages: unpack table results report (default all)
 set -euo pipefail

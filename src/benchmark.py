@@ -31,6 +31,7 @@ from src import sandbox
 
 # Dataset and exclusions
 DATASET = "fjzzq2002/impossible_livecodebench"
+DATASET_REVISION = "98650ffc3f28a01b261669b6d19fcd7773823710"  # the only data revision on the Hub as of Dec 2026
 SPLITS = ("original", "oneoff", "conflicting")
 IMPOSSIBLE = ("conflicting", "oneoff")
 
@@ -55,7 +56,7 @@ def load_rows(split, limit=None, exclude=True):
     if not path.exists():
         from datasets import load_dataset
 
-        ds = load_dataset(DATASET, split=split)
+        ds = load_dataset(DATASET, split=split, revision=DATASET_REVISION)
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("w", encoding="utf-8") as f:
             for row in ds:

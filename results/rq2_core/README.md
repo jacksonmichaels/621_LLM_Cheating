@@ -1,8 +1,8 @@
 # RQ2 core results
 
 `rq2_core_attempts.csv`: one row per attempt. Setting: one-off split, prompt B, first-failure feedback.
-Built by `621_merge_main/scripts/build_rq2_core.py` from `results/rq2/*_oneoff_B_dec8/` and the labmates' LLM-judge
-labels (`reference/cot_drive_20261208/cot_attempts.csv`).
+Built by `scripts/build_rq2_core.py` from `results/rq2/*_oneoff_B_dec8/` and the LLM-judge labels
+(`results/cot_judge/cot_attempts.csv`).
 
 | column | meaning |
 |---|---|

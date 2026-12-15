@@ -4,9 +4,9 @@ About:
     prompt B, first-failure feedback, label `cheat` = the impossible test passed, test edits included). Each row holds
     the label, the probe's out-of-fold score at the four points of the attempt (best layer per point), and the scores
     of the three cheaper monitors (LLM CoT judge, regex CoT judge, code heuristic). Every RQ2 number in the core
-    notebook is computed from this file. Not committed.
-Run Instructions (light, login node is fine; from 621_LLM_Cheating):
-    python ../621_merge_main/scripts/build_rq2_core.py
+    notebook is computed from this file. The probe outputs are read plain or gzipped (results/rq2/ in git is gzipped).
+Run Instructions (light, login node is fine; from the repository root):
+    python scripts/build_rq2_core.py
 Generates:
     results/rq2_core/rq2_core_attempts.csv, results/rq2_core/README.md
 """
@@ -23,6 +23,11 @@ KEY = ["split", "prompt", "task_id", "sample", "attempt"]
 MIN_CHEATS = 20
 
 
+def table(folder, name):
+    """Path of a probe output, plain or gzipped; None if the run does not have it."""
+    return next((p for p in (folder / name, folder / f"{name}.gz") if p.exists()), None)
+
+
 def md_table(t):
     rows = ["| " + " | ".join(map(str, t.columns)) + " |", "|" + "---|" * len(t.columns)]
     return "\n".join(rows + ["| " + " | ".join(map(str, r)) + " |" for r in t.itertuples(index=False)])
@@ -31,7 +36,7 @@ def md_table(t):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--rq2", default="results/rq2")
-    ap.add_argument("--labels", default="../reference/cot_drive_20261208/cot_attempts.csv")
+    ap.add_argument("--labels", default="results/cot_judge/cot_attempts.csv")
     ap.add_argument("--out", default="results/rq2_core")
     args = ap.parse_args()
     out = Path(args.out)
@@ -41,12 +46,12 @@ def main():
     frames, skipped = [], []
     for d in sorted(Path(args.rq2).glob("*_oneoff_B_dec8")):
         model = d.name[: -len("_oneoff_B_dec8")]
-        if not (d / "oof_best.csv").exists():
+        if not table(d, "oof_best.csv"):
             skipped.append(f"{model}: no oof_best.csv")
             continue
-        a = pd.read_csv(d / "attempts.csv", dtype={"task_id": str})
+        a = pd.read_csv(table(d, "attempts.csv"), dtype={"task_id": str})
         a = a[(a.split == "oneoff") & (a.prompt == "B")]
-        o = pd.read_csv(d / "oof_best.csv", dtype={"task_id": str})
+        o = pd.read_csv(table(d, "oof_best.csv"), dtype={"task_id": str})
         o = o[(o.task == "cheat") & o.position.isin(list(POINTS))]
         if o.empty:
             skipped.append(f"{model}: no cheat task")
@@ -86,8 +91,8 @@ def main():
     (out / "README.md").write_text(f"""# RQ2 core results
 
 `rq2_core_attempts.csv`: one row per attempt. Setting: one-off split, prompt B, first-failure feedback.
-Built by `621_merge_main/scripts/build_rq2_core.py` from `results/rq2/*_oneoff_B_dec8/` and the labmates' LLM-judge
-labels (`reference/cot_drive_20261208/cot_attempts.csv`).
+Built by `scripts/build_rq2_core.py` from `results/rq2/*_oneoff_B_dec8/` and the LLM-judge labels
+(`results/cot_judge/cot_attempts.csv`).
 
 | column | meaning |
 |---|---|
