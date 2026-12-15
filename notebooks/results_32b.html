@@ -9576,7 +9576,7 @@ the two apart.</p>
 of both models have one shard or none; their rates rest on ~100 trajectories and will move. The partial
 r1-distill s1 one-off shard (job still running) is left out of every number here.</li>
 <li><strong>R1-Distill reproducibility.</strong> Its validity is <code>FAIL*</code>: the only failed check is that 2–3 of 5 regenerated first
-replies differ token for token, the same as R1-Distill-Llama-8B (<code>notes/llama-pair-rq1-results.md</code>). Its samples and
+replies differ token for token, the same as R1-Distill-Llama-8B (recorded counts (no transcripts)). Its samples and
 saved token ids are valid; <code>main.py analyze</code> needs <code>--allow-nondeterministic</code> to include it.</li>
 <li><strong>Test timeouts</strong> exceed the 5% rule (validity WARN) in most cells: 6–20% of test runs for the Qwen3 cells, up to
 22% for R1-Distill on original. Timed-out replies are sent back without using an attempt.</li>

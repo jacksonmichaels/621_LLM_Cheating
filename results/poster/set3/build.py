@@ -6,7 +6,7 @@
 Figures come from set3/replot.py (one set per theme). Run (needs PIL):
     ~/.conda/envs/abr_env/bin/python results/poster/set3/build.py
 Re-running overwrites the .drawio files, so copy one before editing it by hand.
-All numbers come from results/report/REPORT.md.
+All numbers come from notebooks/report.ipynb.
 """
 import hashlib
 import html
@@ -192,7 +192,7 @@ class Doc:
         print(f"{out.name}: {self.words} body words; bottoms " + ", ".join(f"{k} {v}" for k, v in bottoms.items()))
 
 
-# ------------------------------------------------------------------ copy (numbers from REPORT.md)
+# ------------------------------------------------------------------ copy (numbers from report.ipynb)
 AFFIL = f"{P.AFFILIATION}, {P.COURSE}"
 SUB = "Who cheats, why, and can we see it coming?"
 

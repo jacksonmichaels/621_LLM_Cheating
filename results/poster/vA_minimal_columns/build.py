@@ -1,7 +1,7 @@
 """Variant A, minimal three-column poster (48 x 36 in landscape) as an editable draw.io file.
 
 draw.io units are 100 per inch, so the page is 4800 x 3600. One typeface (Source Sans, via posterlib),
-tables rendered with LaTeX, figures embedded as PNG. All numbers come from results/report/REPORT.md.
+tables rendered with LaTeX, figures embedded as PNG. All numbers come from notebooks/report.ipynb.
 Run:  python3 build.py   (writes poster.drawio next to this script; hand edits in draw.io are lost on re-run)
 Check: from results/poster,  ~/.conda/envs/abr_env/bin/python preview.py vA_minimal_columns/poster.drawio 0.3
 """

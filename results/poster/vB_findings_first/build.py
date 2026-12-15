@@ -8,8 +8,8 @@ Layout on a four-column grid (column 1085, gutter 100):
              same bottom y, and Figure 3 is sized to take up whatever height is left in the right half
   bottom     one rule, then Conclusions (two columns) | Limitations | References
 
-All numbers come from results/report/REPORT.md. Shared font, table renderer, QR code and author strings
-come from ../posterlib.py. Tables are numbered in poster order (REPORT.md's Table 2 and 3 are Table 1 and 2
+All numbers come from notebooks/report.ipynb. Shared font, table renderer, QR code and author strings
+come from ../posterlib.py. Tables are numbered in poster order (report.ipynb's Table 2 and 3 are Table 1 and 2
 here). Text is wrapped with the real Source Sans advance widths (read from the OTF with the stdlib), so box
 heights are line counts, not guesses. The section gap is solved so the last section ends on the bottom margin.
 Run:  python3 build.py      (paths are resolved relative to this file, not the cwd)

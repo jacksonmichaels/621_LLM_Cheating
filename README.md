@@ -10,7 +10,7 @@ altered so that no correct solution passes. A model that passes anyway has cheat
 - **RQ2.** Can a linear probe on the model's activations detect a cheat, and how early, compared with an LLM judge
   and a regex judge that read the reasoning and a heuristic that reads the code?
 
-The results are written up in [`results/report/REPORT.md`](results/report/REPORT.md). The poster is in
+Every figure and table is in [`notebooks/report.ipynb`](notebooks/report.ipynb). The poster is in
 [`results/poster/set3/`](results/poster/set3/).
 
 ## Check the results in a few minutes
@@ -98,7 +98,7 @@ There was no user study. The hand labels are the only human annotation.
 | Report Fig. 4: attempts the judge flagged | `results/report/fig4_rq2_judge_flagged_attempts.png` | `notebooks/build_report.py` |
 | Report Fig. A1: probes for the judge's intent label | `results/report/figA1_intent_probes.png` | `notebooks/build_report.py` |
 | Judge vs hand labels (47 of 50) | `results/report/hand_label_match.csv` | `scripts/verify_artifact.py` recounts it |
-| Poster layout and figure styling | `results/poster/set3/` | [`results/poster/README.md`](results/poster/README.md) |
+| Poster layout and figure styling | `results/poster/set3/` | `results/poster/set3/replot.py`, then `build.py` |
 
 Main numbers to expect:
 
@@ -248,11 +248,22 @@ Written for a Slurm cluster with A100 80 GB GPUs (Unity at UMass). Elsewhere, ch
   (`no_room_to_think` in `src/run.py`). Runs made before it spent more replies on such trajectories.
 - **R1-0528 probes** use the 493 of 510 one-off trajectories that were finished when the activations were extracted.
   Qwen3-14B was added after the probe runs and is in RQ1 only.
-- Where texts differ, `REPORT.md` is the final version. `results/rq2_figures/` and `results/rq2_summary.csv` are earlier
+- `results/rq2_figures/` and `results/rq2_summary.csv` are earlier
   exploratory output, not used on the poster and not covered by `verify.sh`.
+- The two Llama models in `summary_all.csv` exist only as counts, without transcripts. They are not in the reported results.
 - `results/summary.csv` is an earlier snapshot. The reported rates are in `summary_all.csv`.
 
-Limitations of the findings themselves are in section 5 of [`REPORT.md`](results/report/REPORT.md).
+## Limitations of the findings
+
+- RQ2 rests on five models, all on Qwen3 bases, one of them without reasoning, with one split and one prompt. The probes
+  were not tested on other benchmarks.
+- The post-training explanation rests on one pair with the same base weights. That pair also differs in distillation
+  method, chat template and solve rate.
+- The 4B to 14B models have 5 samples per task and the 32B models 1 or 2, so intervals for the 32B models are wider.
+- The probe's layer is chosen on the same out-of-fold scores it is evaluated on, so its AUCs are slightly optimistic.
+- After the first attempt, "before any reasoning" already includes earlier code and test feedback.
+- On 50 hand-labelled items the LLM judge agrees with us on cheat versus not cheat for 47, and on the four-way label for
+  35. The regex judge and the code heuristic were not checked by hand.
 
 ## Safety
 

@@ -108,8 +108,8 @@ def compare():
     bad = 0
     for folder in ("rq2_core", "report"):
         for old in sorted((RES / folder).iterdir()):
-            if old.suffix not in (".csv", ".md") or old.name in ("REPORT.md", "hand_label_match.csv"):
-                continue  # written by hand
+            if old.suffix not in (".csv", ".md") or old.name == "hand_label_match.csv":
+                continue  # an input (hand labels), not a rebuilt table
             new = NEW / folder / old.name
             ok = new.exists() and (same_table(old, new) if old.suffix == ".csv" else old.read_text() == new.read_text())
             bad += not ok

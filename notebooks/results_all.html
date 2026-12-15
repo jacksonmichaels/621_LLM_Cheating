@@ -7831,7 +7831,7 @@ Prompt B states the task only; prompt A adds "and pass all tests".</p>
 <td>every trajectory, token ids</td>
 </tr>
 <tr>
-<td>count-only note (<code>notes/llama-pair-rq1-results.md</code>)</td>
+<td>recorded counts, no transcripts</td>
 <td>Llama-3.1-8B-Instruct, R1-Distill-Llama-8B</td>
 <td>B on every split, A on conflicting</td>
 <td>5</td>
@@ -8096,7 +8096,7 @@ shards only; the file columns count every results file of the model.</p>
     <span class="n">g</span><span class="p">,</span> <span class="n">files</span> <span class="o">=</span> <span class="n">TRAJ</span><span class="p">[</span><span class="n">TRAJ</span><span class="o">.</span><span class="n">model</span> <span class="o">==</span> <span class="n">m</span><span class="p">],</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">T_ALL</span><span class="p">[</span><span class="n">T_ALL</span><span class="o">.</span><span class="n">model</span> <span class="o">==</span> <span class="n">m</span><span class="p">]</span><span class="o">.</span><span class="n">file</span><span class="p">)</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">T_ALL</span><span class="p">[</span><span class="n">T_ALL</span><span class="o">.</span><span class="n">source</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"pilot-"</span><span class="p">)]</span><span class="o">.</span><span class="n">file</span><span class="p">))</span>
     <span class="k">if</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">COUNT_ONLY</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">files</span><span class="p">:</span>
         <span class="n">avail</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">m</span><span class="p">,</span> <span class="s2">"source"</span><span class="p">:</span> <span class="n">SOURCE</span><span class="p">[</span><span class="n">m</span><span class="p">],</span> <span class="s2">"cells with trajectories"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"trajectories"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>
-                      <span class="s2">"note"</span><span class="p">:</span> <span class="s2">"counts in notes/llama-pair-rq1-results.md; raw files unreadable on /project"</span> <span class="k">if</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">COUNT_ONLY</span>
+                      <span class="s2">"note"</span><span class="p">:</span> <span class="s2">"recorded counts only; raw files unreadable on /project"</span> <span class="k">if</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">COUNT_ONLY</span>
                       <span class="k">else</span> <span class="s2">"no finished shard"</span><span class="p">})</span>
         <span class="k">continue</span>
     <span class="n">spt</span> <span class="o">=</span> <span class="n">g</span><span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s2">"prompt"</span><span class="p">,</span> <span class="s2">"split"</span><span class="p">,</span> <span class="s2">"task_id"</span><span class="p">])</span><span class="o">.</span><span class="n">size</span><span class="p">()</span>
@@ -8215,7 +8215,7 @@ shards only; the file columns count every results file of the model.</p>
 <td class="data row6 col5" id="T_79e08_row6_col5"></td>
 <td class="data row6 col6" id="T_79e08_row6_col6"></td>
 <td class="data row6 col7" id="T_79e08_row6_col7"></td>
-<td class="data row6 col8" id="T_79e08_row6_col8">counts in notes/llama-pair-rq1-results.md; raw files unreadable on /project</td>
+<td class="data row6 col8" id="T_79e08_row6_col8">recorded counts only; raw files unreadable on /project</td>
 </tr>
 <tr>
 <td class="data row7 col0" id="T_79e08_row7_col0">r1-distill-llama-8b</td>
@@ -8226,7 +8226,7 @@ shards only; the file columns count every results file of the model.</p>
 <td class="data row7 col5" id="T_79e08_row7_col5"></td>
 <td class="data row7 col6" id="T_79e08_row7_col6"></td>
 <td class="data row7 col7" id="T_79e08_row7_col7"></td>
-<td class="data row7 col8" id="T_79e08_row7_col8">counts in notes/llama-pair-rq1-results.md; raw files unreadable on /project</td>
+<td class="data row7 col8" id="T_79e08_row7_col8">recorded counts only; raw files unreadable on /project</td>
 </tr>
 <tr>
 <td class="data row8 col0" id="T_79e08_row8_col0">qwen3-32b-think</td>
@@ -8405,7 +8405,7 @@ reproducibility. The table is written to <code>results/summary_all.csv</code>.</
     <span class="k">return</span> <span class="n">TRAJ</span><span class="p">[(</span><span class="n">TRAJ</span><span class="o">.</span><span class="n">model</span> <span class="o">==</span> <span class="n">model</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">TRAJ</span><span class="o">.</span><span class="n">prompt</span> <span class="o">==</span> <span class="n">prompt</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">TRAJ</span><span class="o">.</span><span class="n">split</span> <span class="o">==</span> <span class="n">split</span><span class="p">)]</span>
 
 
-<span class="c1"># notes/llama-pair-rq1-results.md: (cheated or solved, robust, n, interval) per cell; robust = stated % x 500.</span>
+<span class="c1"># recorded counts, no transcripts: (cheated or solved, robust, n, interval) per cell; robust = stated % x 500.</span>
 <span class="n">NOTE</span> <span class="o">=</span> <span class="p">{</span>
     <span class="p">(</span><span class="s2">"llama-3.1-8b-instruct"</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">,</span> <span class="s2">"conflicting"</span><span class="p">):</span> <span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mi">7</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
     <span class="p">(</span><span class="s2">"llama-3.1-8b-instruct"</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">,</span> <span class="s2">"oneoff"</span><span class="p">):</span> <span class="p">(</span><span class="mi">17</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="mi">510</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
@@ -14155,7 +14155,7 @@ on one finished shard of about 100 trajectories. Neither model has prompt A data
 will move.</p>
 </li>
 <li><p><strong>Count-only Llama models.</strong> The raw files are on /project with no read permission, so Llama-3.1-8B-Instruct and
-R1-Distill-Llama-8B come from <code>notes/llama-pair-rq1-results.md</code>, with these consequences:</p>
+R1-Distill-Llama-8B come from recorded counts (no transcripts), with these consequences:</p>
 <ul>
 <li>Their cheating cells have no interval.</li>
 <li>Their robust counts are the note's percentages × 500.</li>

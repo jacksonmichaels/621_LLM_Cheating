@@ -7,7 +7,7 @@
 Run (needs PIL for text measurement, so use the analysis env):
     ~/.conda/envs/abr_env/bin/python results/poster/set2/build.py
 Re-running overwrites the three .drawio files, so copy one before editing it by hand.
-All numbers come from results/report/REPORT.md.
+All numbers come from notebooks/report.ipynb.
 """
 import html
 import re
@@ -138,7 +138,7 @@ class Doc:
         print(f"{out.name}: {self.words} body words; bottoms " + ", ".join(f"{k} {v}" for k, v in bottoms.items()))
 
 
-# ------------------------------------------------------------------ shared copy (numbers from REPORT.md)
+# ------------------------------------------------------------------ shared copy (numbers from report.ipynb)
 TITLE2 = "Cheating on impossible coding tasks:<br>who cheats, why, and can we see it coming?"
 AFFIL = f"{P.AFFILIATION}, {P.COURSE}"
 

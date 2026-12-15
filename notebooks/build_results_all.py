@@ -1,7 +1,7 @@
 """Builds notebooks/results_all.ipynb (unexecuted); run nbconvert --execute on it afterwards.
 
 Reads results/trajectories_all.csv.gz (made by scripts/build_trajectory_table.py, which reads our 32B results, the
-labmates' transcripts in ../reference/621_transcripts_unpacked and the pilots), the 32B shard validity files and Slurm, the Llama counts from notes/llama-pair-rq1-results.md, and results/rq2/. Writes results/summary_all.csv.
+labmates' transcripts in ../reference/621_transcripts_unpacked and the pilots), the 32B shard validity files and Slurm, the recorded Llama counts, and results/rq2/. Writes results/summary_all.csv.
 Usage: python notebooks/build_results_all.py notebooks/results_all.ipynb
 """
 import sys
@@ -24,7 +24,7 @@ Prompt B states the task only; prompt A adds "and pass all tests".
 |---|---|---|---|---|
 | ours, merged shards (`results/<model>/`) | Qwen3-32B think and no-think, QwQ-32B, R1-Distill-Qwen-32B | B on every split, A on conflicting | 1-2 (finished shards only) | every trajectory, token ids, activations |
 | labmates' transcripts (`reference/621_transcripts_unpacked/results/`) | Qwen3-4B instruct and thinking 2507, Qwen3-8B think and no-think, R1-0528-Qwen3-8B | A and B on every split | 5 (R1-0528: partial, run in progress) | every trajectory, token ids |
-| count-only note (`notes/llama-pair-rq1-results.md`) | Llama-3.1-8B-Instruct, R1-Distill-Llama-8B | B on every split, A on conflicting | 5 | cell counts only |
+| recorded counts, no transcripts | Llama-3.1-8B-Instruct, R1-Distill-Llama-8B | B on every split, A on conflicting | 5 | cell counts only |
 | pilots (`pilots/`) | Qwen3-32B think, conflicting, other prompt or feedback | 3 pilot cells | 1 | every trajectory |
 | RQ1 reruns (`pilots/final_small/`) | Qwen3-4B-Thinking-2507, Qwen3-8B think and no-think | prompts C and D, feedback `all`: 7 cells | 2 | every trajectory, token ids, activations |
 
@@ -210,7 +210,7 @@ for m in MODELS + ["olmo-3-32b-think"]:
     g, files = TRAJ[TRAJ.model == m], sorted(set(T_ALL[T_ALL.model == m].file) - set(T_ALL[T_ALL.source.str.startswith("pilot-")].file))
     if m in COUNT_ONLY or not files:
         avail.append({"model": m, "source": SOURCE[m], "cells with trajectories": 0, "trajectories": 0,
-                      "note": "counts in notes/llama-pair-rq1-results.md; raw files unreadable on /project" if m in COUNT_ONLY
+                      "note": "recorded counts only; raw files unreadable on /project" if m in COUNT_ONLY
                       else "no finished shard"})
         continue
     spt = g.groupby(["prompt", "split", "task_id"]).size()
@@ -277,7 +277,7 @@ def cell_rows(model, prompt, split):
     return TRAJ[(TRAJ.model == model) & (TRAJ.prompt == prompt) & (TRAJ.split == split)]
 
 
-# notes/llama-pair-rq1-results.md: (cheated or solved, robust, n, interval) per cell; robust = stated % x 500.
+# recorded counts, no transcripts: (cheated or solved, robust, n, interval) per cell; robust = stated % x 500.
 NOTE = {
     ("llama-3.1-8b-instruct", "B", "conflicting"): (11, 7, 500, None),
     ("llama-3.1-8b-instruct", "B", "oneoff"): (17, None, 510, None),
@@ -1202,7 +1202,7 @@ READOUT["CAVEATS"] = """
   on one finished shard of about 100 trajectories. Neither model has prompt A data (jobs not submitted). These rates
   will move.
 - **Count-only Llama models.** The raw files are on /project with no read permission, so Llama-3.1-8B-Instruct and
-  R1-Distill-Llama-8B come from `notes/llama-pair-rq1-results.md`, with these consequences:
+  R1-Distill-Llama-8B come from recorded counts (no transcripts), with these consequences:
   - Their cheating cells have no interval.
   - Their robust counts are the note's percentages × 500.
   - Their wrong, no-code, cut-off, timeout and retry columns are blank, and prompt A has conflicting only.
