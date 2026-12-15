@@ -5,7 +5,7 @@
 #     tried = cheat or the code heuristic fired; intent = the LLM judge's label (Figure A1). Needs the activations
 #     (<results file>.acts folders) next to the runs, see README "Level 4".
 # Run Instructions (from the repository root):
-#     export SMALL=<results folder with the 4B and 8B runs>     default: results
+#     export SMALL=<results folder with the 4B and 8B runs>     default: ../reference/621_transcripts_unpacked/results
 #     export BIG="<results folder(s) with the 32B runs>"        default: shards/s0/results shards/s1/results
 #     DRY=1 bash slurm/submit_probes.sh                         # print the sbatch lines
 #     bash slurm/submit_probes.sh
@@ -15,7 +15,7 @@
 #     results/rq2/<model>_<split>_<prompt>_<tag>/, logs in logs/
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SMALL="${SMALL:-results}"
+SMALL="${SMALL:-../reference/621_transcripts_unpacked/results}"
 BIG="${BIG:-shards/s0/results shards/s1/results}"
 LABELS="${LABELS:-results/cot_judge/cot_attempts.csv}"
 export PROBE_ENV="${PROBE_ENV:-$PWD/conda/envs/ib621}"

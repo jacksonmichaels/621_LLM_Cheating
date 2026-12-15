@@ -56,7 +56,7 @@ def sources():
     for d in [p for p in old if p.name not in {n.name for n in new}] + new:
         for f in sorted(d.glob("*.jsonl")):
             yield "labmates-transcripts", f
-    for p in sorted((ROOT / "pilots").iterdir()):
+    for p in sorted((ROOT / "pilots").iterdir()) if (ROOT / "pilots").is_dir() else []:
         for f in sorted(p.glob("s*/results/*/*.jsonl")):
             yield f"pilot-{p.name}", f
 

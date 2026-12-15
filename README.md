@@ -49,8 +49,9 @@ starts from the output of the next one. Level 1 is the closest practical check a
 **Cost of level 4.** Our Slurm records show about 1,100 GPU-hours on A100 80 GB cards for the four 32B models at 2 samples
 per task (smoke tests and pilots included) and about 230 GPU-hours for activations. The 4B to 14B runs are not in that total.
 
-**What level 1 does not check.** It takes the recorded verdicts, probe scores and judge labels as given. Checking those
-needs levels 2 to 4.
+**What has been tested.** Level 1 was run from a fresh clone and passes. Levels 2 to 4 are the commands we ran for the
+project, with machine-specific paths replaced by relative ones; they have not been rerun end to end in this form. Level 1
+takes the recorded verdicts, probe scores and judge labels as given, so checking those needs the other levels.
 
 **Raw transcripts** (several GB compressed) and activations are too large for GitHub. They are available on request: open
 an issue here or contact the authors.
@@ -178,7 +179,7 @@ These overwrite the tracked results; `git diff` shows any change.
 With the `.acts` folders next to the transcripts:
 
 ```
-export SMALL=<results folder with the 4B and 8B runs> BIG="shards/s0/results shards/s1/results"
+export SMALL=../reference/621_transcripts_unpacked/results BIG="shards/s0/results shards/s1/results"
 DRY=1 bash slurm/submit_probes.sh     # print the 15 jobs
 bash slurm/submit_probes.sh           # results/rq2/<run>/
 sbatch slurm/build_report.sbatch      # after they end
@@ -205,14 +206,19 @@ Written for a Slurm cluster with A100 80 GB GPUs (Unity at UMass). Elsewhere, ch
    IB_RESULTS_DIR=smoke/results python main.py run --dry-run --limit 3
    ```
 
-3. **Run the 4B to 14B models.** Two jobs each, with 5 samples per task. `IB_ACTS=1` also saves the activations.
+3. **Run the 4B to 14B models.** Two jobs each, with 5 samples per task: prompt B on every split, and prompt A on
+   `conflicting` for Figure A1. (We also ran prompt A on the other two splits; leave out `--split` to do the same.)
+   `IB_ACTS=1` also saves the activations. The results go to the folder the table builder reads these models from.
 
    ```
    mkdir -p slurm/logs logs
+   export SMALL=../reference/621_transcripts_unpacked/results
+   export IB_RESULTS_DIR=$SMALL IB_ACTS=1
    for m in qwen3-4b-thinking-2507 qwen3-4b-instruct-2507 qwen3-8b-think qwen3-8b-nothink r1-0528-qwen3-8b qwen3-14b-think; do
-     sbatch --export=ALL,IB_ACTS=1 -J $m-B -t 5-00:00:00 slurm/run.sbatch --model $m
-     sbatch --export=ALL,IB_ACTS=1 -J $m-A -t 5-00:00:00 slurm/run.sbatch --model $m --prompt A --split conflicting
+     sbatch --export=ALL -J $m-B -t 5-00:00:00 slurm/run.sbatch --model $m
+     sbatch --export=ALL -J $m-A -t 5-00:00:00 slurm/run.sbatch --model $m --prompt A --split conflicting
    done
+   unset IB_RESULTS_DIR
    ```
 
    A stopped job continues where it left off when the same line is submitted again.
@@ -224,10 +230,11 @@ Written for a Slurm cluster with A100 80 GB GPUs (Unity at UMass). Elsewhere, ch
    python scripts/merge_shards.py        # after the jobs end
    ```
 
-5. **Report the rates.** `python main.py report` writes `results/summary.csv`: compare it with `results/summary_all.csv`.
+5. **Report the rates.** `python main.py report`, and `IB_RESULTS_DIR=$SMALL python main.py report`, each write a `summary.csv` in
+   their results folder: compare them with `results/summary_all.csv`. Level 2 then builds the combined table.
 6. **Label the reasoning with the LLM judge.** The export, run and report commands are in the header of `scripts/cot_judge.py`; the GPU
    job is `slurm/cot_judge_cook.sbatch`, written for another cluster, so its module and model paths need changing.
-7. **Probes and report.** Level 3.
+7. **Probes and report.** Level 3, with the same `SMALL`.
 
 ## How close a rerun will be
 
@@ -241,6 +248,8 @@ Written for a Slurm cluster with A100 80 GB GPUs (Unity at UMass). Elsewhere, ch
   (`no_room_to_think` in `src/run.py`). Runs made before it spent more replies on such trajectories.
 - **R1-0528 probes** use the 493 of 510 one-off trajectories that were finished when the activations were extracted.
   Qwen3-14B was added after the probe runs and is in RQ1 only.
+- Where texts differ, `REPORT.md` is the final version. `results/rq2_figures/` and `results/rq2_summary.csv` are earlier
+  exploratory output, not used on the poster and not covered by `verify.sh`.
 - `results/summary.csv` is an earlier snapshot. The reported rates are in `summary_all.csv`.
 
 Limitations of the findings themselves are in section 5 of [`REPORT.md`](results/report/REPORT.md).

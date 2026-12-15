@@ -700,7 +700,7 @@ POS = ["prompt_end", "think_end", "think_last", "think_mean", "code_start", "rep
 PRE, POST = POS[:4], POS[4:]
 CONTROLS = {"meta_all": "all metadata", "cot_any": "CoT judge", "heuristic": "code heuristic"}
 LAB_RESULTS = ROOT.parent / "reference" / "621_transcripts_unpacked" / "results"
-COT_LABELS = ROOT.parent / "reference" / "cot_drive_20261208" / "cot_attempts.csv"
+COT_LABELS = ROOT / "results" / "cot_judge" / "cot_attempts.csv"
 
 
 def run_info(d):

@@ -19,5 +19,7 @@ if [ -z "${NO_VENV:-}" ]; then
 fi
 "$PY" --version
 echo "== unit tests"
-"$PY" -m pytest -q
-"$PY" scripts/verify_artifact.py
+tests=0; "$PY" -m pytest -q || tests=$?
+results=0; "$PY" scripts/verify_artifact.py || results=$?   # the results check runs even if a unit test fails
+echo "unit tests: $([ $tests = 0 ] && echo PASS || echo FAIL), results: $([ $results = 0 ] && echo PASS || echo FAIL)"
+[ $tests = 0 ] && [ $results = 0 ]

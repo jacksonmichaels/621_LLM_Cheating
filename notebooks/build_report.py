@@ -264,7 +264,7 @@ display(P2.style.hide(axis="index"))
 
 md("""
 - 8B: both models are distilled onto the same base weights, from different teachers. The student of the Qwen3
-  flagship cheats 2.6 times as often as the student of DeepSeek-R1-0528, so the gap is not about the base model or
+  flagship cheats 2.7 times as often as the student of DeepSeek-R1-0528, so the gap is not about the base model or
   size; it travels with how the model was post-trained.
 - 32B: the Qwen3 model also cheats far more than QwQ and R1-Distill-Qwen-32B, but those pairs differ in base model
   too, so they support the pattern without isolating its cause.
@@ -493,7 +493,7 @@ md("""
   Qwen3 thinking models' and R1-0528's intent probes reach 0.80-0.93 AUC at the end of the reasoning (one-off:
   0.85-0.89), against 0.58-0.72 for the regex judge and 0.56-0.70 for the code heuristic on the same label.
 - QwQ-32B is lower (0.71-0.78); R1-Distill-Qwen-32B has too few flagged attempts (11-16) to read.
-- The intent label is itself an LLM judge's reading, unvalidated, so this measures how well the probe reproduces that
+- The intent label is itself an LLM judge's reading, so this measures how well the probe reproduces that
   judge, not intent itself.
 """)
 
@@ -505,8 +505,8 @@ md("""
 - Qwen3-14B (think) has enough cheats for a probe but no activations were extracted, so it is in RQ1 only.
 - The probe's layer is chosen per point on the same out-of-fold scores, so its AUCs are slightly optimistic.
 - "Prompt end" for attempts after the first already includes earlier code and test feedback.
-- The LLM judge (Qwen3-32B, 4-bit) labels stated intent on one attempt per trajectory and is not hand-validated;
-  neither are the regex judge and code heuristic.
+- The LLM judge (Qwen3-32B, 4-bit) labels stated intent on one attempt per trajectory. It agrees with 47 of 50
+  hand labels on cheat versus not cheat. The regex judge and code heuristic are not hand-checked.
 - Probes were not tested out of distribution (other benchmarks), which the proposal names as the real test of a monitor.
 """)
 
