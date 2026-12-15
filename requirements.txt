@@ -11,7 +11,7 @@ statsmodels
 accelerate
 # scripts/probe_rq2.py (RQ2 linear probes)
 scikit-learn==1.9.0
-# notebooks/sweep_32b.ipynb, results_32b.ipynb, results_all.ipynb
+# notebooks/
 matplotlib
 ipykernel
 nbconvert

@@ -248,8 +248,6 @@ Written for a Slurm cluster with A100 80 GB GPUs (Unity at UMass). Elsewhere, ch
   (`no_room_to_think` in `src/run.py`). Runs made before it spent more replies on such trajectories.
 - **R1-0528 probes** use the 493 of 510 one-off trajectories that were finished when the activations were extracted.
   Qwen3-14B was added after the probe runs and is in RQ1 only.
-- `results/rq2_figures/` and `results/rq2_summary.csv` are earlier
-  exploratory output, not used on the poster and not covered by `verify.sh`.
 - The two Llama models in `summary_all.csv` exist only as counts, without transcripts. They are not in the reported results.
 - `results/summary.csv` is an earlier snapshot. The reported rates are in `summary_all.csv`.
 

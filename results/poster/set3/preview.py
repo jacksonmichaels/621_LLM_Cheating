@@ -2,7 +2,7 @@
 
 Draws embedded images, shape outlines/fills and edges, and word-wrapped text with tags stripped.
 Red boxes mark text whose wrapped height overflows its cell. Usage (abr_env, has PIL):
-    python preview.py vA_minimal_columns/poster.drawio [scale]
+    python preview.py night.drawio [scale]
 """
 import base64
 import html

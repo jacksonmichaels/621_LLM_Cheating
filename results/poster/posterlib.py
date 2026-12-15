@@ -1,9 +1,8 @@
-"""Shared pieces for the poster variants: one typeface, LaTeX-rendered tables, image embedding.
+"""Shared pieces for the poster builder: LaTeX-rendered tables, image embedding, QR code.
 
 Typeface: Source Sans everywhere.
   - draw.io text: FONT_STYLE below (Source Sans 3 loaded from Google Fonts; install the font locally to
     use the desktop app offline).
-  - figures: results/poster/replot_white.py registers the Source Sans Pro OTFs from TeX Live with matplotlib.
   - tables: pdflatex with the sourcesanspro package, rendered to PNG at true poster size.
 
 Units: draw.io page units are 100 per inch, so 1 px of fontSize = 0.72 pt and a W-unit-wide box is W/100 in.
@@ -17,7 +16,6 @@ import subprocess
 from pathlib import Path
 
 POSTER = Path(__file__).resolve().parent
-FIGS = POSTER / "figs_white"
 CACHE = POSTER / "_tables"
 
 TEXLIVE = Path("/modules/spack/packages/linux-ubuntu24.04-x86_64_v3/gcc-13.2.0/"
