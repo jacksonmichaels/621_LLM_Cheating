@@ -39,3 +39,4 @@ logs/
 pilots/
 verify_out/
 .venv-verify/
+/verify-artifact-*.out

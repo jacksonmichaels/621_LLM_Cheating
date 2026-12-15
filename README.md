@@ -28,7 +28,7 @@ per-attempt data in this repository, compares them with the committed tables and
 It prints one line per number and ends with
 
 ```
-PASS: 0 summary cells, 0 tables and 0 of 31 reported numbers differ. Rebuilt files are in .../verify_out
+PASS: 0 summary cells, 0 tables and 0 of 26 reported numbers differ. Rebuilt files are in .../verify_out
 ```
 
 and exit status 0. The redrawn figures are in `verify_out/results/report/` and `verify_out/results/rq2_core/figures/`.
